@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Datasets & Caches (large files)
+data/
+datasets/
+Potsdam/
+*.tar
+*.zip
+*.tif
+*.tiff
+*.npy
+*.npz
+
+# Experiments, Checkpoints & Large Outputs
+experiments/
+*.pt
+*.pth
+*.ckpt
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

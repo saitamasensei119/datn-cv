@@ -1,0 +1,23 @@
+torch>=2.0.0
+torchvision>=0.15.0
+safetensors>=0.4.0
+diffusers>=0.29.0
+transformers>=4.40.0
+peft>=0.10.0
+pyyaml>=6.0
+tqdm>=4.65.0
+rasterio>=1.3.9
+numpy>=1.24.0
+Pillow>=9.5.0
+matplotlib>=3.7.0
+scipy>=1.10.0
+opencv-python>=4.8.0
+pandas>=2.0.0
+# Potsdam pipeline (point cloud processing)
+laspy>=2.5.0
+lazrs>=0.8.0
+cloth-simulation-filter>=1.1.0
+gradio>=4.0.0
+
+# Development / testing
+pytest>=7.4.0

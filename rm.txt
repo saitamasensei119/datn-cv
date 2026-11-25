@@ -1,0 +1,361 @@
+# DSM2DTM — ControlNet-based Terrain Extraction from Surface Models
+
+Convert a **DSM** (Digital Surface Model — terrain plus buildings and vegetation) into a
+**DTM** (Digital Terrain Model — bare earth) or an **nDSM** (height above ground), using
+ControlNet on Stable Diffusion 1.5 with a LoRA fine-tuned VAE adapted to single-channel
+elevation data.
+
+```
+              ┌──────────────┐
+DSM.tif ─────>│  ControlNet  │─────> pred_dtm.tif   (absolute bare-earth elevation)
+              │  + SD 1.5    │  or   pred_ndsm.tif  (height above ground)
+              │  + LoRA VAE  │
+              └──────────────┘
+                                     nDSM = DSM - DTM   (either derives the other)
+```
+
+Only the ControlNet is trained. The VAE, UNet and text encoder stay frozen.
+
+---
+
+## Quick start
+
+```bash
+pip install -r requirements.txt
+
+# Train: base config + dataset + normalization + loss overlays
+python tools/train.py --config configs/base_train.yaml \
+                      --overlay configs/datasets/potsdam_dtm.yaml \
+                                configs/norm/percentile.yaml \
+                                configs/losses/pixel.yaml \
+                      --output_dir experiments/potsdam_dtm_pixel
+
+# Infer + evaluate from the experiment's frozen config
+python tools/infer.py    --from_experiment experiments/potsdam_dtm_pixel --split test --tiling
+python tools/evaluate.py --from_experiment experiments/potsdam_dtm_pixel
+
+# Or all three at once
+python tools/run_experiment.py --config configs/base_train.yaml \
+                               --overlay configs/datasets/potsdam_dtm.yaml \
+                                         configs/norm/percentile.yaml \
+                                         configs/losses/pixel.yaml
+# ... and again later, reusing the trained model (run_experiment.py has no
+# --from_experiment; pass the frozen config, whose output.dir locates the experiment)
+python tools/run_experiment.py --config experiments/potsdam_dtm_pixel/config.yaml --skip_train
+
+pytest        # 137 CPU-only unit tests (+1 skipped without opencv-python)
+```
+
+> [!IMPORTANT]
+> Always drive inference and evaluation with `--from_experiment`. It loads the frozen
+> `config.yaml` written at training time, which guarantees normalization, tile size and
+> target match the trained model. Re-assembling overlays by hand is how silent mismatches
+> happen.
+
+---
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/technical_design.md](docs/technical_design.md) | Full technical design: architecture, what trains, normalization, losses, inference, calibration |
+| [docs/datasets.md](docs/datasets.md) | The four dataset families, preparation commands, choosing normalization |
+| [docs/tiled_inference.md](docs/tiled_inference.md) | Tiling, blend methods, shifted-grid fusion, multi-resolution fusion |
+| [docs/calibration.md](docs/calibration.md) | DSM-only MLP bound calibration — what makes percentile DTM models deployable |
+| [docs/vae_adaptation.md](docs/vae_adaptation.md) | Single-channel VAE surgery and LoRA fine-tuning (Vietnamese) |
+| [docs/potsdam_ndsm_pipeline.md](docs/potsdam_ndsm_pipeline.md) | DSM/DTM/nDSM concepts and Potsdam point-cloud processing (Vietnamese) |
+| [docs/reports/](docs/reports/) | Frozen point-in-time experiment results, benchmarks and design plans |
+| [AGENTS.md](AGENTS.md) | Compact working reference and gotchas |
+
+---
+
+## Project structure
+
+```
+dsm2dtm/
+├── configs/                  # Modular overlay configuration
+│   ├── base_train.yaml           # base defaults; not usable alone
+│   ├── datasets/                 # data roots, crop size, units, elevation bins
+│   ├── norm/                     # log_global | percentile
+│   ├── losses/                   # loss type, weights, prediction_type
+│   ├── features/                 # optional toggles: roughness, target_dtm, mlp_bound_calibration
+│   ├── tools/                    # standalone infer/eval defaults
+│   └── experiments/README.md     # run-command recipes (Markdown, not loadable configs)
+├── src/
+│   ├── utils/                # config, logging, prompt, GeoTIFF I/O, experiment + target resolution
+│   ├── data/                 # normalization, datasets, splits, crops, nodata, Potsdam, DALES/NB
+│   ├── models/               # VAE surgery, ControlNet loader, DSM2DTMPipeline
+│   ├── losses/               # registry + 7 loss implementations
+│   ├── inference/            # tiling, shifted-grid fusion, multi-resolution fusion
+│   ├── training/             # trainer, validation
+│   ├── evaluation/           # metrics, visualization, reporting
+│   └── calibration/          # DSM-only MLP bound calibration
+├── tools/                    # 26 CLI entry points (never imported by src/)
+├── tests/                    # pytest unit tests, CPU-only
+├── docs/                     # living documentation + docs/reports/ (frozen records)
+├── datasets/                 # git-ignored
+├── models/                   # git-ignored pretrained + LoRA VAE weights
+└── experiments/              # training outputs; only config.yaml and logs are tracked
+```
+
+Outside the library: `demo/` (Gradio app — source tracked, `demo/runs/` ignored) and, all
+git-ignored, `segmentation/` (ground-segmentation baseline), `results/` (baseline scripts
+and outputs), `scratch/` (exploratory scripts), `logs/`, `kho_xang_infer_eval/`.
+
+---
+
+## Configuration system
+
+Nested dataclasses in [`src/utils/config.py`](src/utils/config.py), assembled by merging a
+base YAML with ordered overlays, then applying CLI overrides. Later overlays win.
+
+```
+configs/base_train.yaml
+   + configs/datasets/<dataset>.yaml     # data_root, split_json, dtm_dir, crop_size, unit, bins
+   + configs/norm/<strategy>.yaml        # log_global | percentile
+   + configs/losses/<loss>.yaml          # type, prediction_type, weights
+   [+ configs/features/<feature>.yaml]   # optional
+   + CLI: --lr / --batch_size / --set key=value
+```
+
+Sections: `model`, `data`, `training`, `loss`, `inference`, `calibration`, `scheduler`,
+`output`, `evaluation`, plus top-level `fp16`, `seed`, `vae_scale_factor`,
+`prompt_dropout_prob`.
+
+```bash
+python tools/train.py --config configs/base_train.yaml \
+                      --overlay configs/datasets/nb_01m_dtm.yaml \
+                                configs/norm/percentile.yaml \
+                                configs/losses/pixel.yaml \
+                      --lr 1e-6 --batch_size 2 \
+                      --set training.gradient_accumulation_steps=4 loss.mae_weight=0.8
+```
+
+Unknown keys in a section are ignored with a warning — except under `loss:`, where
+unrecognized keys are collected into `LossConfig.params` and forwarded to the loss
+constructor. That is how loss-specific settings such as `num_bins` or `scales` reach a
+loss without a dataclass field per loss.
+
+> [!NOTE]
+> `prediction_type` belongs to the **loss**, at `loss.prediction_type` — not to `model`.
+> A `model.prediction_type` key is silently ignored.
+
+Available overlays:
+
+| Directory | Files |
+|---|---|
+| `configs/datasets/` | `us_new_data`, `potsdam_dtm`, `potsdam_ndsm`, `dales_01m_dtm`, `dales_01m_ndsm`, `nb_01m_dtm`, `nb_01m_ndsm` |
+| `configs/norm/` | `log_global`, `percentile` |
+| `configs/losses/` | `pixel`, `pixel_decoded`, `pixel_l1_l2`, `pixel_l1_l2_grad`, `bmse`, `bmse_decoded`, `msdag`, `msdag_decoded`, `noise` |
+| `configs/features/` | `roughness`, `target_dtm`, `mlp_bound_calibration` |
+| `configs/tools/` | `infer_default`, `eval_default` |
+
+Ready-made run commands for known experiments:
+[`configs/experiments/README.md`](configs/experiments/README.md). Those are recipes in
+Markdown, not loadable configs — the authoritative record of a finished run is its own
+frozen `experiments/<name>/config.yaml`.
+
+---
+
+## Loss functions
+
+Registry pattern in [`src/losses/`](src/losses/). **Seven** losses are registered:
+
+| Loss | Overlay | `prediction_type` | Space | Description |
+|---|---|---|---|---|
+| `pixel` | `losses/pixel.yaml` | `sample` | latent | L1 + L1 Sobel gradients on latents |
+| `pixel_decoded` | `losses/pixel_decoded.yaml` | `sample` | decoded | Same, computed in decoded elevation space |
+| `bmse` | `losses/bmse.yaml` | `sample` | latent | Balanced MSE, height-bin frequency reweighting |
+| `bmse_decoded` | `losses/bmse_decoded.yaml` | `sample` | decoded | Balanced MSE in elevation space |
+| `msdag` | `losses/msdag.yaml` | `sample` | latent | Multi-Scale Direction-Aware Gradient: MAE + Sobel L1 at several resolutions |
+| `msdag_decoded` | `losses/msdag_decoded.yaml` | `sample` | decoded | MSDAG through the VAE decoder |
+| `noise` | `losses/noise.yaml` | `epsilon` | latent | Standard MSE on predicted noise |
+
+`configs/losses/pixel_l1_l2.yaml` and `pixel_l1_l2_grad.yaml` are `pixel` with different
+weightings, not separate losses.
+
+**Decoded** variants backpropagate through the frozen VAE decoder, so the loss is measured
+in real elevation units. They rely on VAE gradient checkpointing and slicing to fit in
+VRAM, and are correspondingly slower.
+
+Adding one:
+
+1. Create `src/losses/my_loss.py` with a `@register_loss("my_loss")` decorator.
+2. Import it in `src/losses/__init__.py` — otherwise it never registers.
+3. Add `configs/losses/my_loss.yaml` setting `loss.type` and `loss.prediction_type`.
+4. Accept `**kwargs`: the trainer passes `dtm_target`, `timestep` and `global_step`.
+5. Needs the VAE? Implement `set_vae(vae, scale_factor)`; the trainer calls it if present.
+
+---
+
+## Prediction fusion
+
+Three stacking layers, detailed in [docs/tiled_inference.md](docs/tiled_inference.md):
+
+1. **Tile blending** — recombine one overlapping grid. `inference.blend_method` ∈
+   `linear` (default), `mean`, `median`, `min`, `max`.
+2. **Shifted-grid fusion** — run several offset grids and reduce per pixel, removing
+   fixed seams. `inference.fusion_mode` ∈ `none` (default), `shifted_median`,
+   `shifted_trimmed_mean`, `shifted_mean`, `shifted_min`, `shifted_max`. Default offsets
+   are 4 half-stride grids, so cost is 4x.
+3. **Multi-resolution fusion** — separate tool, combines a coarse structural pass with a
+   detailed one via `weighted` or `detail` injection.
+
+```bash
+python tools/infer.py --from_experiment experiments/potsdam_dtm_pixel --split test --tiling \
+                      --set inference.fusion_mode=shifted_median
+
+# --output_dir is REQUIRED here (there is no default), otherwise the tool exits 2
+python tools/infer_eval_multires.py --from_experiment experiments/potsdam_dtm_pixel \
+                                    --split test --scale 0.5 --strategy detail \
+                                    --output_dir experiments/potsdam_dtm_pixel/multires_detail
+```
+
+---
+
+## Target detection
+
+[`src/utils/target.py`](src/utils/target.py) derives the target from `data.dtm_dir`, so one
+codebase serves both products: `dtm_dir: ndsm` yields `pred_ndsm.tif` and "nDSM" labels,
+anything else yields `pred_dtm.tif` and "DTM" labels. Metrics summaries, error maps,
+worst-case lists and plot titles all follow automatically.
+
+Because `nDSM = DSM - DTM`, a DTM model can be scored as an nDSM model without retraining:
+
+```bash
+python tools/compute_ndsm_from_dtm.py --from_experiment experiments/potsdam_dtm_pixel \
+                                      --dsm_dir datasets/potsdam_dataset/potsdam/rasters/test/dsm
+```
+
+---
+
+## Deploying a percentile DTM model
+
+Percentile normalization is required for absolute-DTM targets but needs the target's own
+P1/P99 to invert — which does not exist at inference. `src/calibration/` predicts those
+bounds from DSM-only features, behind strict compatibility gates.
+
+```bash
+EXP=experiments/nb_dtm_pixel_loss_20k_vae_nb_p1p99
+
+python tools/train_bound_calibrator.py    --from-experiment $EXP --artifact-name nb_v1 --dataset-name nb
+python tools/validate_bound_calibrator.py --from-experiment $EXP --artifact-dir $EXP/calibration/nb_v1
+python tools/infer.py --from_experiment $EXP --split test --tiling \
+                      --overlay configs/features/mlp_bound_calibration.yaml \
+                      --set calibration.artifact_path=$EXP/calibration/nb_v1
+```
+
+Read [docs/calibration.md](docs/calibration.md) before relying on it — notably, it is
+incompatible with shifted fusion and is bound to one ControlNet checkpoint and one audited
+split.
+
+---
+
+## Tools
+
+All CLI entry points live in `tools/` and are never imported by `src/`.
+
+**Training and orchestration**
+
+| Tool | Purpose |
+|---|---|
+| `train.py` | Train the ControlNet |
+| `run_experiment.py` | Train + infer + evaluate; `--skip_train` to reuse a model |
+| `train_vae.py` | LoRA fine-tune the single-channel VAE |
+| `run_all_evals.py` | Batch evaluation across DTM/nDSM models and datasets |
+
+**Inference and evaluation**
+
+| Tool | Purpose |
+|---|---|
+| `infer.py` | Inference, with tiling and shifted-grid fusion |
+| `infer_eval.py` | Inference + evaluation in one command |
+| `evaluate.py` | Score existing predictions against ground truth |
+| `eval_single_raster.py` | Score one predicted raster against both DTM and nDSM GT |
+| `compute_ndsm_from_dtm.py` | Derive `nDSM = DSM - DTM_pred` |
+| `infer_eval_multires.py` | Multi-resolution fusion (`weighted` / `detail`) |
+| `infer_img2img_multires.py` | Img2Img variant: coarse prediction as init image |
+| `run_blending_experiment.py` | Cache tiles once, restitch with all five blend methods |
+
+**Data preparation**
+
+| Tool | Purpose |
+|---|---|
+| `prepare_data.py` | US dataset: split, crop, global stats |
+| `process_potsdam.py` | Potsdam `.copc.laz` → DSM/nDSM rasters → patches → split |
+| `split_potsdam_benchmark.py` | Potsdam split manifest |
+| `prepare_potsdam_dtm.py` | Potsdam absolute-DTM targets (`DTM = DSM - nDSM`) |
+| `prepare_dales_nb.py` | DALES/NB `.mat` → georeferenced 0.1 m GeoTIFF |
+| `prepare_dales_nb_training_data.py` | DALES/NB → 512 patches; test stays full-raster |
+| `create_dales_leakage_free_split.py` | Parent-disjoint split manifests |
+
+**Calibration**
+
+| Tool | Purpose |
+|---|---|
+| `train_bound_calibrator.py` | Fit and freeze a DSM-only bound calibrator |
+| `validate_bound_calibrator.py` | End-to-end validation; writes the deployment gate |
+| `summarize_calibration_manifests.py` | Diagnostics without reading test DTM pixels |
+| `compare_evaluations.py` | Paired calibrated-vs-legacy metric comparison |
+| `analyze_nb_bound_calibration.py` | Offline bound study on cached tiles |
+
+**Diagnostics**
+
+| Tool | Purpose |
+|---|---|
+| `eval_vae_reconstruction_tiles.py` | VAE reconstruction: one 1024 patch vs four 512 tiles |
+| `verify_pixel_decoded_loss.py` | CPU-only check of `PixelDecodedLoss`, no weights needed |
+
+CLI flags accept both `--from_experiment` and `--from-experiment` spellings; likewise
+`--experiment_dir`, `--output_dir`, `--tile_size`, `--inference_dir`, `--require_count`.
+
+---
+
+## Web demo
+
+`demo/` holds a Gradio app for single-tile or tiled prediction with geo-aware alignment,
+shared-scale DTM/nDSM previews and the standard evaluation visualizations. Requires a
+DTM-target experiment. `demo/app.py` and `demo/backend.py` are tracked source; only
+`demo/runs/` output is git-ignored.
+
+```bash
+CUDA_VISIBLE_DEVICES=1 python demo/app.py \
+    --experiment-dir experiments/potsdam_dtm_pixel_loss_20k \
+    --datasets-root datasets/potsdam_dataset/potsdam/rasters \
+    --host 0.0.0.0 --port 7860
+```
+
+Steps, seed, blend method and fusion mode are adjustable in the UI; normalization, tiling
+geometry and trim settings come from the frozen `config.yaml`.
+
+---
+
+## Experiment layout
+
+```
+experiments/<name>/
+├── config.yaml                  # frozen config — what --from_experiment reads
+├── training/
+│   ├── best_model/              # selected by validation RMSE
+│   ├── final_model/
+│   ├── checkpoint-<step>/
+│   ├── inference/               # training-time preview predictions
+│   └── *.log, *.png
+├── inference/                   # pred_dtm.tif / pred_ndsm.tif
+└── evaluation*/                 # metrics, plots, worst cases
+```
+
+`resolve_best_model()` accepts both `training/best_model/` and the older `best_model/`.
+
+---
+
+## Tests
+
+```bash
+pytest                                              # 137 tests, CPU only, no GPU or weights
+pytest tests/test_shifted_fusion.py -v
+```
+
+`pytest.ini` sets `testpaths = tests` and `pythonpath = .`, so bare `pytest` works from a
+fresh clone. `tests/test_multires_fusion.py` needs `opencv-python` and `importorskip`s
+cleanly without it (1 skip), rather than aborting the session.

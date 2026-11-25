@@ -1,0 +1,125 @@
+# Experiment recipes
+
+These are **run commands, not configs.** They used to live here as `*.yaml` files
+containing nothing but comments — which made them a trap: passing one to `--config`
+parsed to an empty document and silently trained with every default
+(`loss=pixel`, `norm=log_global`, `dtm_dir=ndsm`, `output.dir=./experiments/default`)
+regardless of the filename. They are Markdown now so that cannot happen.
+
+Real configuration lives in [`../base_train.yaml`](../base_train.yaml) plus the overlay
+directories: [`../datasets/`](../datasets/), [`../norm/`](../norm/),
+[`../losses/`](../losses/), [`../features/`](../features/).
+
+The authoritative record of any finished run is its own frozen
+`experiments/<name>/config.yaml`. Use `--from_experiment` to reuse it.
+
+---
+
+## Potsdam
+
+### `potsdam_dtm_pixel` — absolute DTM, pixel loss
+
+```bash
+python tools/train.py \
+    --config configs/base_train.yaml \
+    --overlay configs/datasets/potsdam_dtm.yaml \
+              configs/norm/log_global.yaml \
+              configs/losses/pixel.yaml \
+    --set model.vae_path=models/vae_model_lora_potsdam/best_model \
+          training.batch_size=10 training.learning_rate=5.0e-06 \
+          output.unit=m \
+    --output_dir experiments/potsdam_dtm_pixel
+```
+
+### `potsdam_dtm_msdag` — absolute DTM, MSDAG loss, percentile
+
+```bash
+python tools/train.py \
+    --config configs/base_train.yaml \
+    --overlay configs/datasets/potsdam_dtm.yaml \
+              configs/norm/percentile.yaml \
+              configs/losses/msdag.yaml \
+    --set model.vae_path=models/vae_model_lora_potsdam/best_model \
+          training.batch_size=10 training.learning_rate=5.0e-06 \
+          output.unit=m \
+    --output_dir experiments/potsdam_dtm_msdag
+```
+
+### `potsdam_ndsm_noise` — nDSM target, epsilon-prediction noise loss
+
+```bash
+python tools/train.py \
+    --config configs/base_train.yaml \
+    --overlay configs/datasets/potsdam_ndsm.yaml \
+              configs/norm/percentile.yaml \
+              configs/losses/noise.yaml \
+    --set model.vae_path=models/vae_model_lora_potsdam/best_model \
+          output.unit=m \
+    --output_dir experiments/potsdam_ndsm_noise
+```
+
+---
+
+## US (`new_data`)
+
+### `us_pixel_loss`
+
+```bash
+python tools/train.py \
+    --config configs/base_train.yaml \
+    --overlay configs/datasets/us_new_data.yaml \
+              configs/norm/log_global.yaml \
+              configs/losses/pixel.yaml \
+    --output_dir experiments/pixel_loss
+```
+
+### `us_msdag_loss`
+
+```bash
+python tools/train.py \
+    --config configs/base_train.yaml \
+    --overlay configs/datasets/us_new_data.yaml \
+              configs/norm/log_global.yaml \
+              configs/losses/msdag.yaml \
+    --output_dir experiments/msdag_loss
+```
+
+### `us_noise_loss`
+
+```bash
+python tools/train.py \
+    --config configs/base_train.yaml \
+    --overlay configs/datasets/us_new_data.yaml \
+              configs/norm/percentile.yaml \
+              configs/losses/noise.yaml \
+    --output_dir experiments/noise_loss
+```
+
+---
+
+## DALES / NB
+
+No recipe files existed for these. The pattern is the same — swap in the dataset overlay
+and pair `dtm` targets with `percentile`, `ndsm` targets with `log_global`
+(see [../../docs/datasets.md](../../docs/datasets.md)):
+
+```bash
+python tools/train.py \
+    --config configs/base_train.yaml \
+    --overlay configs/datasets/nb_01m_dtm.yaml \
+              configs/norm/percentile.yaml \
+              configs/losses/pixel.yaml \
+    --set model.vae_path=models/vae_model_lora_nb_dtm_p1p99/best_model \
+          training.learning_rate=1.0e-06 \
+    --output_dir experiments/nb_dtm_pixel
+
+python tools/train.py \
+    --config configs/base_train.yaml \
+    --overlay configs/datasets/dales_01m_dtm.yaml \
+              configs/norm/percentile.yaml \
+              configs/losses/pixel.yaml \
+    --output_dir experiments/dales_dtm_pixel
+```
+
+Percentile absolute-DTM models need [bound calibration](../../docs/calibration.md) before
+they can be deployed on data without ground truth.

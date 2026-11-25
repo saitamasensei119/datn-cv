@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "skills": {
+    "geomaster": {
+      "source": "K-Dense-AI/scientific-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/geomaster/SKILL.md",
+      "computedHash": "fb23fbba8dff12fd10cc8d4faa617314c110b6e3934c719a999f74488ee580c9"
+    },
+    "geopandas": {
+      "source": "K-Dense-AI/scientific-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/geopandas/SKILL.md",
+      "computedHash": "a33b24dbed265c9ab57a041b796ab3e389d463021acac24217fdab5949b61530"
+    },
+    "literature-review": {
+      "source": "K-Dense-AI/scientific-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/literature-review/SKILL.md",
+      "computedHash": "609105166382c860b6ec2bd2aa8fcc37c1375bcbe966af65df4644d04aafc9eb"
+    },
+    "pytorch-lightning": {
+      "source": "K-Dense-AI/scientific-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/pytorch-lightning/SKILL.md",
+      "computedHash": "16776c2d267e8d3bebf8dbc901856b9b34ee686337f07545e379823471c2d714"
+    },
+    "research-lookup": {
+      "source": "K-Dense-AI/scientific-agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/research-lookup/SKILL.md",
+      "computedHash": "8629ae6b4a260903e0882e0c2dfaf6667c0ce84b5cfadd6e34cdbf4b945f79a0"
+    }
+  }
+}

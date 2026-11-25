@@ -1,0 +1,52 @@
+{
+  "dataset_name": "ISPRS_Potsdam_12Tiles_RGB_512",
+  "patch_size": 512,
+  "original_size": [6000, 6000],
+  "grid_offsets": [0, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5488],
+  "num_classes": 6,
+  "ignore_index": 255,
+  "classes": [
+    {
+      "id": 0,
+      "name": "Impervious surfaces",
+      "name_vi": "Bề mặt không thấm (Đường/Sân)",
+      "rgb": [255, 255, 255]
+    },
+    {
+      "id": 1,
+      "name": "Building",
+      "name_vi": "Tòa nhà",
+      "rgb": [0, 0, 255]
+    },
+    {
+      "id": 2,
+      "name": "Low vegetation",
+      "name_vi": "Thảm thực vật thấp",
+      "rgb": [0, 255, 255]
+    },
+    {
+      "id": 3,
+      "name": "Tree",
+      "name_vi": "Cây cao",
+      "rgb": [0, 255, 0]
+    },
+    {
+      "id": 4,
+      "name": "Car",
+      "name_vi": "Xe hơi",
+      "rgb": [255, 255, 0]
+    },
+    {
+      "id": 5,
+      "name": "Clutter/background",
+      "name_vi": "Nền/Vật thể khác",
+      "rgb": [255, 0, 0]
+    }
+  ],
+  "splits": {
+    "train": ["2_11", "2_13", "3_10", "3_12", "4_10", "5_10", "5_13", "6_8"],
+    "val": ["3_13", "6_9"],
+    "test": ["3_14", "5_14"]
+  }
+}
+

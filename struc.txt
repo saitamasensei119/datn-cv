@@ -1,0 +1,313 @@
+~$ find hailm/ -maxdepth 3 | sed -e "s/[^-][^\/]*\//  |/g" -e "s/|\([^ ]\)/|-\1/"
+  |
+  |-building_instance_segmentaion.zip
+  |-dsm2dtm
+  |  |-.codex
+  |  |-models
+  |  |  |-vae_model_before_finetune
+  |  |  |-vae_model_fintuned_lora_2
+  |  |  |-finetune_vae_model_lora_1
+  |  |  |-vae_model_lora_nb_dtm_p1p99
+  |  |  |-vae_model_lora_dales_dsm
+  |  |  |-vae_model_lora_nb_dtm
+  |  |  |-vae_model_lora_dales_test
+  |  |  |-vae_model_lora_potsdam
+  |  |-.gitignore
+  |  |-kho_xang_infer_eval
+  |  |  |-dtm_gt_from_dsm_minus_ndsm.tif
+  |  |  |-ndsm_output.tif
+  |  |  |-Khoxang_H6_DSM_resample_03m.tif
+  |  |  |-Khoxang_H6_DSM_resample_03m
+  |  |-tools
+  |  |  |-prepare_dales_nb.py
+  |  |  |-run_blending_experiment.py
+  |  |  |-__pycache__
+  |  |  |-infer_img2img_multires.py
+  |  |  |-analyze_tile_relief.py
+  |  |  |-render_scene_panel.py
+  |  |  |-rebind_bound_calibrator.py
+  |  |  |-eval_vae_reconstruction_split.py
+  |  |  |-infer.py
+  |  |  |-prepare_dales_nb_training_data.py
+  |  |  |-run_experiment.py
+  |  |  |-build_ablation_tables.py
+  |  |  |-split_potsdam_benchmark.py
+  |  |  |-create_dales_leakage_free_split.py
+  |  |  |-compute_ndsm_from_dtm.py
+  |  |  |-process_potsdam.py
+  |  |  |-infer_eval_multires.py
+  |  |  |-evaluate.py
+  |  |  |-analyze_nb_bound_calibration.py
+  |  |  |-train_vae.py
+  |  |  |-prepare_data.py
+  |  |  |-train_bound_calibrator.py
+  |  |  |-infer_eval.py
+  |  |  |-prepare_potsdam_dtm.py
+  |  |  |-compare_evaluations.py
+  |  |  |-verify_pixel_decoded_loss.py
+  |  |  |-audit_tiling_params.py
+  |  |  |-eval_vae_reconstruction_tiles.py
+  |  |  |-validate_bound_calibrator.py
+  |  |  |-train.py
+  |  |  |-run_all_evals.py
+  |  |  |-render_scene_terrain.py
+  |  |  |-eval_single_raster.py
+  |  |  |-summarize_calibration_manifests.py
+  |  |-README.md
+  |  |-results
+  |  |  |-tile_relief
+  |  |  |-outputs
+  |  |  |-analyze_potsdam.py
+  |  |  |-potsdam_test_distribution.png
+  |  |  |-potsdam_train_distribution.png
+  |  |  |-thesis_images
+  |  |  |-baselines
+  |  |  |-sample_gt_pred_data
+  |  |  |-normalization_visualization.html
+  |  |-scripts
+  |  |  |-run_dales_nb_dtm_e2e.sh
+  |  |  |-train_commands.txt
+  |  |  |-run_dales_dtm_1024_e2e.sh
+  |  |  |-run_pipeline.sh
+  |  |  |-ablation_vae_fusion.sh
+  |  |  |-run_missing_potsdam_target_evals.sh
+  |  |  |-run_a1_random_unet.sh
+  |  |  |-monitor_gpu.py
+  |  |  |-run_noise_loss_potsdam.sh
+  |  |  |-full_pipeline_dtm_potsdam.sh
+  |  |  |-run_augment_experiment.sh
+  |  |-configs
+  |  |  |-tools
+  |  |  |-norm
+  |  |  |-features
+  |  |  |-base_train.yaml
+  |  |  |-datasets
+  |  |  |-experiments
+  |  |  |-losses
+  |  |-CLAUDE.md
+  |  |-requirements.txt
+  |  |-segmentation
+  |  |  |-evaluation_kho_xang
+  |  |  |-evaluation_des_moines
+  |  |  |-run_seg_pipeline.sh
+  |  |  |-evaluation_rasters
+  |  |  |-evaluation_rasters_dtm
+  |  |  |-dsm2dtmnb.ipynb
+  |  |  |-inference_des_moines
+  |  |  |-evaluation_des_moines_dtm
+  |  |  |-run_raster_inference_evaluation.py
+  |  |  |-dsm2dtmnb.py
+  |  |  |-inference_kho_xang
+  |  |  |-run_inference_evaluation.py
+  |  |  |-segmentation_output
+  |  |  |-evaluation_kho_xang_dtm
+  |  |  |-inference_rasters
+  |  |  |-train_segmentation.py
+  |  |  |-runs
+  |  |-pytest.ini
+  |  |-.agents
+  |  |-src
+  |  |  |-inference
+  |  |  |-__init__.py
+  |  |  |-__pycache__
+  |  |  |-models
+  |  |  |-utils
+  |  |  |-calibration
+  |  |  |-data
+  |  |  |-evaluation
+  |  |  |-training
+  |  |  |-losses
+  |  |-tests
+  |  |  |-test_mlp_bound_calibration.py
+  |  |  |-__pycache__
+  |  |  |-test_config.py
+  |  |  |-test_msdag_decoded_loss.py
+  |  |  |-test_shifted_fusion.py
+  |  |  |-test_unet_init.py
+  |  |  |-test_demo.py
+  |  |  |-test_ablation_tools.py
+  |  |  |-test_evaluate_discovery.py
+  |  |  |-test_bmse_loss.py
+  |  |  |-test_render_scene_panel.py
+  |  |  |-test_smrf_sbm_filters.py
+  |  |  |-test_tile_relief.py
+  |  |  |-test_dales_leakage_free_split.py
+  |  |  |-conftest.py
+  |  |  |-test_msdag_loss.py
+  |  |  |-test_data_augmentation.py
+  |  |  |-test_vae_reconstruction.py
+  |  |  |-test_multires_fusion.py
+  |  |  |-test_tiling_blending.py
+  |  |  |-test_mat_geotiff.py
+  |  |  |-test_evaluation_metrics.py
+  |  |  |-test_render_scene_terrain.py
+  |  |  |-test_dales_nb_training_data.py
+  |  |  |-test_training_validation_metrics.py
+  |  |  |-test_bmse_decoded_loss.py
+  |  |-AGENTS.md
+  |  |-Figure
+  |  |  |-ch5_nb_worst_legacy_f_abs_error.png
+  |  |  |-terrain_ch5_nb_worst_f_pred_ndsm_mlp_mae1p86m.png
+  |  |  |-terrain_ch5_nb_worst_f_pred_ndsm_legacy_mae11p27m.png
+  |  |  |-ch5_nb_worst_mlp_b_gt_dtm.png
+  |  |  |-terrain_ch5_nb_worst_c_pred_dtm_mlp_mae1p86m.png
+  |  |  |-ch5_nb_worst_mlp_e_pred_ndsm.png
+  |  |  |-ch5_nb_worst_mlp_c_pred_dtm_mae1p86m.png
+  |  |  |-ch5_nb_worst_legacy_a_dsm.png
+  |  |  |-README.md
+  |  |  |-terrain_ch5_nb_best_e_reference_ndsm.png
+  |  |  |-terrain_ch5_nb_best_d_pred_dtm_legacy_mae0p54m.png
+  |  |  |-ch5_nb_worst_legacy_c_pred_dtm_mae11p27m.png
+  |  |  |-terrain_ch5_nb_best_b_reference_dtm.png
+  |  |  |-terrain_ch5_nb_best_a_input_dsm.png
+  |  |  |-ch5_nb_worst_legacy_d_gt_ndsm.png
+  |  |  |-ch5_nb_worst_legacy_e_pred_ndsm.png
+  |  |  |-terrain_ch5_nb_worst_b_reference_dtm.png
+  |  |  |-terrain_ch5_nb_worst_d_pred_dtm_legacy_mae11p27m.png
+  |  |  |-ch5_nb_worst_mlp_a_dsm.png
+  |  |  |-terrain_ch5_nb_best_f_pred_ndsm_mlp_mae0p64m.png
+  |  |  |-ch5_nb_worst_mlp_d_gt_ndsm.png
+  |  |  |-terrain_ch5_nb_worst_e_reference_ndsm.png
+  |  |  |-terrain_ch5_nb_best_f_pred_ndsm_legacy_mae0p54m.png
+  |  |  |-terrain_ch5_nb_best_c_pred_dtm_mlp_mae0p64m.png
+  |  |  |-terrain_ch5_nb_worst_a_input_dsm.png
+  |  |  |-ch5_nb_worst_legacy_b_gt_dtm.png
+  |  |  |-ch5_nb_worst_mlp_f_abs_error.png
+  |  |-datasets
+  |  |  |-NB
+  |  |  |-des_moines_city
+  |  |  |-KW
+  |  |  |-potsdam_dataset
+  |  |  |-DALES
+  |  |-.git
+  |  |  |-COMMIT_EDITMSG
+  |  |  |-index
+  |  |  |-packed-refs
+  |  |  |-info
+  |  |  |-branches
+  |  |  |-refs
+  |  |  |-description
+  |  |  |-hooks
+  |  |  |-FETCH_HEAD
+  |  |  |-ORIG_HEAD
+  |  |  |-config
+  |  |  |-MERGE_MSG.save.1
+  |  |  |-logs
+  |  |  |-MERGE_MSG.save
+  |  |  |-objects
+  |  |  |-HEAD
+  |  |-logs
+  |  |  |-infer_vae_nb_p1p99_hardest_nb.log
+  |  |  |-infer_vae_nb_p1p99_hardest_dales_linear.log
+  |  |  |-eval_vae_nb_test_trained_p1p99.log
+  |  |  |-ablation_full_driver.log
+  |  |  |-eval_vae_nb_test.log
+  |  |  |-a1_all_20261025-1552.log
+  |  |  |-infer_vae_nb_p1p99_hardest_dales.log
+  |  |  |-a1_dryrun.log
+  |  |  |-train_vae_nb_dtm.log
+  |  |  |-train_controlnet_nb_vae_nb_p1p99.log
+  |  |  |-ablation
+  |  |  |-train_vae_nb_dtm_p1p99.log
+  |  |  |-train_controlnet_nb_vae_nb_p1p99_gpu3090.log
+  |  |  |-eval_vae_nb_test_minmax.log
+  |  |  |-train_controlnet_nb_vae_nb_p1p99_10k_lr1e6.log
+  |  |  |-eval_vae_nb_p1p99_hardest_nb.log
+  |  |  |-eval_vae_nb_p1p99_hardest_dales_linear.log
+  |  |-demo
+  |  |  |-__pycache__
+  |  |  |-backend.py
+  |  |  |-app.py
+  |  |  |-runs
+  |  |-experiments
+  |  |  |-vae_reconstruction_nb_test_minmax
+  |  |  |-nb_a1_random_unet_pilot1k_lr1e-4
+  |  |  |-nb_dtm_pixel_loss_10k_vae_nb_p1p99_lr1e6
+  |  |  |-_smoke
+  |  |  |-dales_dtm_pixel_percentile_1024_lr1e6_baseweights_from_best_2000_20260706
+  |  |  |-vae_reconstruction_nb_test
+  |  |  |-dales_dtm_pixel_loss_10k_vae_nb_p1p99_lr1e6_leakfree_20260909
+  |  |  |-potsdam_dtm_pixel_l1_l2_grad
+  |  |  |-nb_dtm_pixel_loss_10k_random_unet_lr1e-6
+  |  |  |-nb_dtm_pixel_loss_20k_vae_nb_p1p99
+  |  |  |-nb_a1_random_unet_lr_choice.txt
+  |  |  |-potsdam_noise_loss
+  |  |  |-vae_reconstruction_nb_test_trained_p1p99
+  |  |  |-vae_nb_p1p99_hardest_tiles
+  |  |  |-potsdam_pixel_loss_fixed_20k
+  |  |  |-vae_ceiling_dales
+  |  |  |-dales_dtm_pixel_loss_10k_vae_potsdam_p1p99_lr1e6_leakfree_20260815
+  |  |  |-nb_dtm_pixel_loss_20k_base_steps10
+  |  |  |-potsdam_dtm_msdag_loss_20k
+  |  |  |-potsdam_dtm_pixel_l1_l2
+  |  |  |-vae_ceiling_nb
+  |  |  |-potsdam_ndsm_msdag_percentile
+  |  |  |-potsdam_dtm_pixel_loss_20k
+  |  |  |-dales_dtm_pixel_loss_20k_resume12000_aug_20260702_121826
+  |  |  |-nb_a1_random_unet_pilot1k_lr1e-5
+  |  |  |-vae_ceiling_potsdam
+  |  |  |-potsdam_msdag_loss_20k
+  |  |  |-nb_a1_random_unet_pilot1k_lr1e-6
+  |  |  |-dales_dtm_pixel_loss_1024_base_aug_20260703_135941
+  |  |  |-vae_reconstruction_1024_compare
+  |  |-scratch
+  |  |  |-evaluate_fusion_variants.py
+  |  |  |-plot_potsdam_crops.py
+  |  |  |-run_shifted_median.sh
+  |  |  |-debug_negative_dsm.py
+  |  |  |-crop_c1_950_2350.png
+  |  |  |-crop_c6_1950_2600.png
+  |  |  |-potsdam_crop_1200.png
+  |  |  |-potsdam_crop_600.png
+  |  |  |-find_oil_tanks.py
+  |  |  |-crop_c3_500_1000.png
+  |  |  |-plot_crops.py
+  |  |  |-test_potsdam_1500.png
+  |  |  |-calculate_exclude_outlier.py
+  |  |  |-generate_visualizations.py
+  |  |  |-inspect_rasters.py
+  |  |  |-generate_all_fusions.py
+  |  |  |-check_local_norm.py
+  |  |  |-crop_c4_1000_1000.png
+  |  |  |-potsdam_crop_1600.png
+  |  |  |-run_no_overlap.sh
+  |  |  |-potsdam_grid.png
+  |  |  |-calc_potsdam_train_stats.py
+  |  |  |-test_khoxang_1200.png
+  |  |  |-kho_xang_grid.png
+  |  |  |-plot_selected_crops.py
+  |  |  |-vae_test_results.txt
+  |  |  |-run_shifted_min.sh
+  |  |  |-eval_vae_test.py
+  |  |  |-resume_checkpoints
+  |  |  |-plot_double_crops.py
+  |  |  |-draw_kho_xang_grid.py
+  |  |  |-compare_stats.py
+  |  |  |-crop_c5_1500_500.png
+  |  |  |-crop_c2_1500_1500.png
+  |  |  |-run_steps_benchmark.py
+  |  |  |-draw_potsdam_grid.py
+  |  |  |-check_heights.py
+  |  |  |-test_khoxang_600.png
+  |  |  |-test_potsdam_4000.png
+  |  |-docs
+  |  |  |-technical_design.md
+  |  |  |-vae_adaptation.md
+  |  |  |-reports
+  |  |  |-plans
+  |  |  |-datasets.md
+  |  |  |-tiled_inference.md
+  |  |  |-potsdam_ndsm_pipeline.md
+  |  |  |-calibration.md
+  |  |-.antigravitycli
+  |  |  |-884e399b-3ea1-4463-987d-ce9843943695.json
+  |  |-.pytest_cache
+  |  |  |-.gitignore
+  |  |  |-README.md
+  |  |  |-v
+  |  |  |-CACHEDIR.TAG
+  |-Miniconda3-latest-Linux-x86_64.sh
+  |-home
+  |  |-work2
+  |  |  |-hailm
+(base) work2@ngoc-Z790-D-DDR4:~$
