@@ -399,52 +399,54 @@ def main():
     with open(summary_json_path, "w", encoding="utf-8") as f:
         json.dump(summary_payload, f, indent=2, ensure_ascii=False)
 
-    # 5. In bảng tổng hợp ra màn hình (Tập trung vào Building & mIoU 5 lớp chính ISPRS)
-    print("=" * 116)
-    print("BẢNG ĐỐI SÁNH TỔNG HỢP 3 CẤU HÌNH (30 vs 50 vs 100 EPOCHS) - TRỌNG TÂM: TÒA NHÀ (BUILDING) & CHUẨN 5 LỚP ISPRS")
-    print("=" * 116)
+    # 5. In bảng tổng hợp ra màn hình (Tập trung vào Building IoU, Building BIoU & mIoU 5 lớp chính ISPRS)
+    print("=" * 128)
+    print("BẢNG ĐỐI SÁNH TỔNG HỢP 3 CẤU HÌNH (30 vs 50 vs 100 EPOCHS) - TRỌNG TÂM: TÒA NHÀ (IoU & BIoU) VÀ CHUẨN 5 LỚP ISPRS")
+    print("=" * 128)
     print(
-        f"{'Cấu hình':<12} | {'Best Ep':>7} | {'Building IoU':>13} | {'Building F1':>12} | "
-        f"{'Bld Prec/Rec':>15} | {'Test mIoU(5-ISPRS)':>18} | {'Test mF1(5-ISPRS)':>17} | {'Test OA':>8}"
+        f"{'Cấu hình':<12} | {'Best Ep':>7} | {'Building IoU':>13} | {'Building BIoU':>14} | {'Building F1':>12} | "
+        f"{'Bld Prec/Rec':>15} | {'Test mIoU(5)':>13} | {'Test mBIoU(5)':>14} | {'Test OA':>8}"
     )
-    print("-" * 116)
+    print("-" * 128)
     for label, info, _ in runs:
         tm = info.get("test_metrics") or {}
         best_ep = str(info["best_epoch"]) if info.get("best_epoch") is not None else "N/A"
         if tm.get("per_class") and len(tm["per_class"]) > 1:
             bld = tm["per_class"][1]
             b_iou = f"{bld['iou']:.2f}%"
+            b_biou = f"{bld['biou']:.2f}%" if "biou" in bld else "N/A"
             b_f1 = f"{bld['f1']:.2f}%"
             b_pr = f"{bld.get('precision', 0.0):.1f}/{bld.get('recall', 0.0):.1f}%"
         else:
-            b_iou, b_f1, b_pr = "N/A", "N/A", "N/A"
+            b_iou, b_biou, b_f1, b_pr = "N/A", "N/A", "N/A", "N/A"
         t_miou5 = f"{tm['mIoU_5_foreground_classes']:.2f}%" if "mIoU_5_foreground_classes" in tm else "N/A"
-        t_mf1_5 = f"{tm['mF1_5_foreground_classes']:.2f}%" if "mF1_5_foreground_classes" in tm else "N/A"
+        t_mbiou5 = f"{tm['mBIoU_5_foreground_classes']:.2f}%" if "mBIoU_5_foreground_classes" in tm else "N/A"
         t_oa = f"{tm['overall_accuracy']:.2f}%" if "overall_accuracy" in tm else "N/A"
         print(
-            f"{label:<12} | {best_ep:>7} | {b_iou:>13} | {b_f1:>12} | "
-            f"{b_pr:>15} | {t_miou5:>18} | {t_mf1_5:>17} | {t_oa:>8}"
+            f"{label:<12} | {best_ep:>7} | {b_iou:>13} | {b_biou:>14} | {b_f1:>12} | "
+            f"{b_pr:>15} | {t_miou5:>13} | {t_mbiou5:>14} | {t_oa:>8}"
         )
-    print("=" * 116)
+    print("=" * 128)
 
     # Bảng chi tiết từng lớp trên tập Test
     valid_test_runs = [(lbl, info) for lbl, info, _ in runs if info.get("test_metrics") is not None]
     if valid_test_runs:
-        print("\nSO SÁNH IoU (%) VÀ F1 (%) TỪNG LỚP TRÊN TẬP TEST (14 BÌNH ĐỒ = 2.016 MẢNH):")
-        print("-" * 108)
+        print("\nSO SÁNH IoU (%), BIoU - Viền (%) VÀ F1 (%) TỪNG LỚP TRÊN TẬP TEST (14 BÌNH ĐỒ = 2.016 MẢNH):")
+        print("-" * 128)
         header = f"{'ID':<3} | {'Tên lớp (ISPRS)':<22}"
         for lbl, _ in valid_test_runs:
-            header += f" | {lbl + ' IoU / F1':>22}"
+            header += f" | {lbl + ' IoU / BIoU / F1':>30}"
         print(header)
-        print("-" * 108)
+        print("-" * 128)
         for cls_idx in range(6):
             c0 = valid_test_runs[0][1]["test_metrics"]["per_class"][cls_idx]
             row_str = f"{c0['class_id']:<3} | {c0['name']:<22}"
             for _, info in valid_test_runs:
                 c_item = info["test_metrics"]["per_class"][cls_idx]
-                row_str += f" | {c_item['iou']:>8.2f}% / {c_item['f1']:>8.2f}%"
+                biou_val = c_item.get("biou", 0.0)
+                row_str += f" | {c_item['iou']:>7.2f}% / {biou_val:>7.2f}% / {c_item['f1']:>7.2f}%"
             print(row_str)
-        print("-" * 108)
+        print("-" * 128)
 
     print(f"\n[DONE] Đã lưu các biểu đồ kết hợp tại thư mục: {out_dir}")
     print(f"  1. Biểu đồ 1x2 (giống bản gốc, gộp 3 mốc) : {compact_curve_path}")

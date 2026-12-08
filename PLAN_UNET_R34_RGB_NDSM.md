@@ -1,18 +1,23 @@
 # Kế hoạch Triển khai: Phân đoạn Ảnh Viễn thám Đa phương thức ISPRS Potsdam (RGB + nDSM) với Dual-Encoder U-Net (Backbone ResNet-34) — Chuẩn 38 Bình Đồ (18 Train / 6 Val / 14 Test)
-*(Chuẩn hóa 100% quy trình thực nghiệm từ Mục 1 đến Mục 5 của [`MOC_THUC_NGHIEM_BASELINE_RGB.md`](file:///d:/datn%20cv/MOC_THUC_NGHIEM_BASELINE_RGB.md) và đối sánh trực tiếp với nhánh [`PLAN_UNET_R34_RGB.md`](file:///d:/datn%20cv/PLAN_UNET_R34_RGB.md) & [`PLAN_UNET_R34_RGB_DSM.md`](file:///d:/datn%20cv/PLAN_UNET_R34_RGB_DSM.md) trên toàn bộ 38 bình đồ ISPRS Potsdam)*
+*(Chuẩn hóa 100% quy trình thực nghiệm từ Mục 1 đến Mục 5.3 của [`MOC_THUC_NGHIEM_BASELINE_RGB.md`](file:///d:/datn%20cv/MOC_THUC_NGHIEM_BASELINE_RGB.md) và đối sánh trực tiếp với nhánh [`PLAN_UNET_R34_RGB.md`](file:///d:/datn%20cv/PLAN_UNET_R34_RGB.md) & [`PLAN_UNET_R34_RGB_DSM.md`](file:///d:/datn%20cv/PLAN_UNET_R34_RGB_DSM.md) trên toàn bộ 38 bình đồ ISPRS Potsdam)*
+
+> **Mục tiêu cốt lõi của Đồ án (Downstream Core Objective — 3D Building Volume Estimation):**  
+> Ước lượng và đánh giá **thể tích 3D của các tòa nhà** qua sự kết hợp giữa mặt nạ phân đoạn ngữ nghĩa $\widehat{\Omega}_{\text{Building}}$ và mô hình độ cao chuẩn hóa $\text{nDSM}$:
+> $$V_{\text{Building}} = \sum_{(y, x) \in \widehat{\Omega}_{\text{Building}}} H_{\text{nDSM}}(y, x) \cdot \Delta S, \qquad \Delta S = \text{GSD}^2 = 0.05 \times 0.05 = 0.0025\text{ m}^2/\text{pixel}$$
+> Do đó, kế hoạch này tích hợp đầy đủ chỉ số độ chính xác đường viền **Boundary IoU ($\text{BIoU}$, $d=5\text{ px} \equiv 25\text{ cm}$ với `Replicate Edge Padding`)** và cơ chế **Lưu Đa Checkpoint (`best_miou5.pt`, `best_building_iou.pt`, `best_unet_resnet34_rgb_ndsm.pt`)** theo đúng Mục 5.3 của Hồ sơ Mốc để tối ưu hóa trực tiếp diện tích và biên tường của lớp **Tòa nhà (`class_id = 1: Building`)**, chống rò rỉ thể tích sang **Cây cao (*Tree*)** và **Bề mặt không thấm (*Impervious surfaces*)**.
 
 ---
 
 ## Bảng Đối chiếu Kỹ thuật: Tại sao thay `DSM` bằng `nDSM` ($\text{nDSM} = \text{DSM} - \text{DTM}$)?
 
-| Tiêu chí / Mục | Nhánh `RGB + DSM` ([`PLAN_UNET_R34_RGB_DSM.md`](file:///d:/datn%20cv/PLAN_UNET_R34_RGB_DSM.md)) | Nhánh `RGB + nDSM` (Kế hoạch này) | Ưu thế Vật lý & Toán học của `nDSM` |
+| Tiêu chí / Mục | Nhánh `RGB + DSM` ([`PLAN_UNET_R34_RGB_DSM.md`](file:///d:/datn%20cv/PLAN_UNET_R34_RGB_DSM.md)) | Nhánh `RGB + nDSM` (Kế hoạch này) | Ưu thế Vật lý & Toán học của `nDSM` cho Bài toán Thể tích 3D |
 | :--- | :--- | :--- | :--- |
-| **Bản chất vật lý của kênh độ cao** | **DSM** ($Z_{\text{DSM}} = Z_{\text{DTM}} + Z_{\text{nDSM}}$): Độ cao tuyệt đối so với mực nước biển, bị trộn lẫn độ dốc địa hình nền ($\text{DTM}$). | **nDSM** ($H_{\text{nDSM}} = Z_{\text{DSM}} - Z_{\text{DTM}} \ge 0\text{ m}$): Chiều cao thuần túy của vật thể tính từ mặt đất. | Mặt đất trên toàn bộ **38 bình đồ** đều quy về đúng mốc vật lý **$0.0\text{ m}$**; triệt tiêu hoàn toàn sai số và hiện tượng học vẹt địa hình nền khi train dài (50–100 epochs). |
-| **Mục 1 (Nguồn dữ liệu & Bộ đệm 38 tấm)** | Đọc từ `rasters/dsm/dsm_potsdam_<RR>_<CC>.tif`, cắt **5.472 mảnh** vào `data/potsdam_512/{train,val,test}/dsm/*.npy`. | Đọc từ `/home/work2/datct/datasets/potsdam_dataset/potsdam/rasters/ndsm/ndsm_potsdam_<RR>_<CC>.tif` (hoặc thư mục `pred_ndsm` sinh từ mô hình `DSM2DTM`), cắt **5.472 mảnh** vào `data/potsdam_512/{train,val,test}/ndsm/*.npy`. | Khớp 100% **38 bình đồ (2.592 Train / 864 Val / 2.016 Test)** và lưới `grid_offsets`; giữ độc lập thư mục `ndsm/` với `dsm/` để chạy Ablation Study. |
-| **Mục 2 (Kiến trúc & Đa mốc Epochs 30/50/100)** | `DualUNetResNet34RGBDSM` (2 nhánh ResNet-34 + 5 khối `SE-Gated Residual Fusion` tại $E_0..E_4$ + `UNetDecoder`). | `DualUNetResNet34RGBNDSM`: Giữ nguyên 100% kiến trúc Dual-Encoder ResNet-34 (`54.50M` tham số) và toàn bộ siêu tham số Mục 2.2 (`seed=42`, `EPOCHS ∈ {30, 50, 100}`, `BS=8`, `accum=2`, `FP16`, `AdamW`, `LR 6e-5 / 6e-4`, `Warmup 2 epochs + PolyLR`). | Kiểm soát biến số tuyệt đối: Mọi chênh lệch mIoU giữa `RGB+DSM` và `RGB+nDSM` ở cùng số Epochs (`30`, `50` hoặc `100`) phản ánh thuần túy giá trị của việc tách nền địa hình ($\text{DSM} \rightarrow \text{nDSM}$). |
+| **Bản chất vật lý của kênh độ cao** | **DSM** ($Z_{\text{DSM}} = Z_{\text{DTM}} + Z_{\text{nDSM}}$): Độ cao tuyệt đối so với mực nước biển, bị trộn lẫn độ dốc địa hình nền ($\text{DTM}$). | **nDSM** ($H_{\text{nDSM}} = Z_{\text{DSM}} - Z_{\text{DTM}} \ge 0\text{ m}$): Chiều cao thuần túy của vật thể tính từ mặt đất. | Mặt đất trên toàn bộ **38 bình đồ** đều quy về đúng mốc vật lý **$0.0\text{ m}$**; triệt tiêu hoàn toàn sai số địa hình dốc và hiện tượng học vẹt cao độ nền khi train dài (50–100 epochs). |
+| **Mục 1 (Nguồn dữ liệu & Bộ đệm 38 tấm)** | Đọc từ `rasters/dsm/dsm_potsdam_<RR>_<CC>.tif`, cắt **5.472 mảnh** vào `data/potsdam_512/{train,val,test}/dsm/*.npy`. | Đọc từ `/home/work2/datct/datasets/potsdam_dataset/potsdam/rasters/ndsm/ndsm_potsdam_<RR>_<CC>.tif` (hoặc `pred_ndsm.tif` từ mô hình `DSM2DTM`), cắt **5.472 mảnh** vào `data/potsdam_512/{train,val,test}/ndsm/*.npy`. | Khớp 100% **38 bình đồ (2.592 Train / 864 Val / 2.016 Test)** và lưới `grid_offsets`; giữ độc lập thư mục `ndsm/` với `dsm/` để chạy Ablation Study. |
+| **Mục 2 (Kiến trúc & Đa mốc Epochs 30/50/100)** | `DualUNetResNet34RGBDSM` (2 nhánh ResNet-34 + 5 khối `SE-Gated Residual Fusion` tại $E_0..E_4$ + `UNetDecoder`). | `DualUNetResNet34RGBNDSM`: Giữ nguyên 100% kiến trúc Dual-Encoder ResNet-34 (`54.50M` tham số) và toàn bộ siêu tham số Mục 2.2 (`seed=42`, `EPOCHS ∈ {30, 50, 100}`, `BS=8`, `accum=2`, `FP16`, `AdamW`, `LR 6e-5 / 6e-4`, `Warmup 2 epochs + PolyLR`). | Kiểm soát biến số tuyệt đối: Mọi chênh lệch $\text{mIoU}_5$, $\text{IoU}_{\text{Building}}$ và $\text{BIoU}_{\text{Building}}$ giữa `RGB+DSM` và `RGB+nDSM` ở cùng số Epochs phản ánh thuần túy giá trị của việc tách nền địa hình ($\text{DSM} \rightarrow \text{nDSM}$). |
 | **Mục 3 (Hàm mất mát)** | `0.5 * CE + 0.5 * Macro Soft Dice (dims=(0,2,3), eps=1.0, ignore_index=255)`. | Giữ nguyên 100% hàm mất mát kết hợp `0.5 * CE + 0.5 * Macro Soft Dice`. | Đồng bộ hàm mục tiêu với Mốc cơ sở. |
 | **Mục 4 (Chuẩn hóa kênh độ cao)** | Phải dùng **chuẩn hóa cục bộ theo mảnh** ($D - P_2$, Local Z-Score). Nhược điểm: nếu cả mảnh $512 \times 512$ nằm trọn trên mái nhà lớn hoặc toàn mặt cỏ, mốc $P_2$ và $\sigma_{\text{patch}}$ bị co giãn sai lệch giữa các mảnh. | **Chuẩn hóa Chiều cao Vật lý Toàn cục Đa thang đo (Physical Multi-Scale Height Normalization)**:<br>1. `Linear Height`: $\text{clip}(H, 0, 35) / 11.67 - 1$<br>2. `Log Height`: $\ln(1 + \text{clip}(H, 0, 35)) / \ln(36) \cdot 2 - 1$<br>3. `Edge Gradient`: $\text{clip}(\|\nabla H\|_2, 0, 3) - 0.5$ | **Bảo toàn thang đo mét tuyệt đối trên toàn bộ 5.472 mảnh**: $H = 0\text{m}$ luôn là mặt đường/cỏ, $H \approx 1.5\text{m}$ luôn là *Car*, $H > 2.5\text{m}$ luôn là *Tree* / *Building* dù mảnh cắt nằm ở bất kỳ đâu. |
-| **Mục 5 (Hậu xử lý Streaming Stitch & Nén)** | Ghép cuốn chiếu 14 bình đồ Test (`Streaming 3D Probability Volume Stitching` $6 \times 6000 \times 6000$) + Nén `.npz` / `.zip`. | Giữ nguyên 100% `On-Demand Streaming Stitch & Flush` cho cả **14 bình đồ Test** (`2.016` mảnh) + nén `.npz` xác suất và đóng gói `unet_r34_rgb_ndsm_eval_results.zip`. | Tiết kiệm RAM (tối đa `~864 MB`), xuất đủ 14 bình đồ `Mask_RGB_nDSM` $6000 \times 6000$ và tự động in bảng đối sánh 3 chiều: `Chỉ RGB` vs `RGB + DSM` vs `RGB + nDSM`. |
+| **Mục 5.1 – 5.3 (Hậu xử lý, BIoU & Đa Checkpoint)** | Ghép cuốn chiếu 14 bình đồ Test (`Streaming 3D Probability Volume Stitching` $6 \times 6000 \times 6000$) + $\text{BIoU}$ ($d=5\text{px}$) + 3 Checkpoints (`best_miou5`, `best_building_iou`, `best_miou6`) + Nén `.npz`/`.zip`. | Giữ nguyên 100% `Streaming Stitch & Flush`, đánh giá **Boundary IoU ($\text{BIoU}_{\text{Building}}, \text{mBIoU}_5, \text{mBIoU}_6$)** và xuất đánh giá kép cho cả **`best_miou5.pt`** và **`best_building_iou.pt`** (`eval_best_building_iou/`). | Tối ưu hóa trực tiếp độ sắc nét mép tường tòa nhà ($\text{BIoU}_{\text{Building}}$) để giảm thiểu sai số tích phân thể tích $\Delta V_{\text{Building}}$. |
 
 ---
 
@@ -39,12 +44,12 @@
 ### 1.2. Phân chia 38 bình đồ theo khối không gian chuẩn quốc tế ISPRS ([`configs/potsdam_38tiles_split.json`](file:///d:/datn%20cv/configs/potsdam_38tiles_split.json))
 Giữ cố định 100% phân chia không gian 38 bình đồ (`18 Train / 6 Val / 14 Test`, tự động đồng bộ với `rasters/{train,val,test}` của DSM2DTM trên Server):
 
-| Tập dữ liệu | Số bình đồ | Danh sách mã bình đồ (`tile_id`) | Số mảnh $512 \times 512$ | Tổng điểm ảnh |
-| :--- | :---: | :--- | :---: | :---: |
-| **Train** | **18** | `2_10, 2_11, 3_10, 3_11, 4_10, 4_11, 5_10, 5_11, 6_7, 6_8, 6_9, 6_10, 6_11, 7_7, 7_8, 7_9, 7_10, 7_11` | **2.592** | $679.48\text{ M}$ |
-| **Validation** | **6** | `2_12, 3_12, 4_12, 5_12, 6_12, 7_12` | **864** | $226.49\text{ M}$ |
-| **Test** | **14** | `2_13, 2_14, 3_13, 3_14, 4_13, 4_14, 4_15, 5_13, 5_14, 5_15, 6_13, 6_14, 6_15, 7_13` | **2.016** | $528.48\text{ M}$ |
-| **Tổng cộng** | **38** | — | **5.472** | **$1.434,45\text{ M}$** |
+| Tập dữ liệu | Số bình đồ | Danh sách mã bình đồ (`tile_id`) | Số mảnh $512 \times 512$ | Tổng điểm ảnh | Phân bố 6 lớp (`Imp / Bld / LowV / Tree / Car / Clut`) |
+| :--- | :---: | :--- | :---: | :---: | :--- |
+| **Train** | **18** | `2_10, 2_11, 3_10, 3_11, 4_10, 4_11, 5_10, 5_11, 6_7, 6_8, 6_9, 6_10, 6_11, 7_7, 7_8, 7_9, 7_10, 7_11` | **2.592** | $679.48\text{ M}$ | `26.88% / 25.00% / 24.67% / 15.89% / 1.54% / 6.01%` |
+| **Validation** | **6** | `2_12, 3_12, 4_12, 5_12, 6_12, 7_12` | **864** | $226.49\text{ M}$ | `33.17% / 31.88% / 20.14% / 10.83% / 2.14% / 1.84%` |
+| **Test** | **14** | `2_13, 2_14, 3_13, 3_14, 4_13, 4_14, 4_15, 5_13, 5_14, 5_15, 6_13, 6_14, 6_15, 7_13` | **2.016** | $528.48\text{ M}$ | `31.47% / 23.92% / 21.01% / 17.04% / 1.97% / 4.59%` |
+| **Tổng cộng** | **38** | — | **5.472** | **$1.434,45\text{ M}$** | Toàn bộ 38 bình đồ ISPRS Potsdam |
 
 ### 1.3. Thuật toán cắt lưới (`Grid Tiling`) & Lưu trữ bộ đệm `ndsm/`
 * **Kích thước mảnh cắt:** $H \times W = 512 \times 512\text{ pixels}$ ($25.6\text{ m} \times 25.6\text{ m}$).
@@ -107,6 +112,7 @@ flowchart LR
 | **Learning Rate Khung xương (`BACKBONE_LR`)** | $6 \times 10^{-5}$ (`6e-5`) | Áp dụng cho cả 2 nhánh `rgb_encoder` và `ndsm_encoder` |
 | **Learning Rate Hợp nhất & Giải mã (`DECODER_LR`)** | $6 \times 10^{-4}$ (`6e-4`) | Gấp $10\times$ khung xương, áp dụng cho `fusion_blocks` ($F_0..F_4$) và `decoder` |
 | **Lịch trình tốc độ học (`LR Scheduler`)** | `Warmup + PolyLR` | `Linear Warmup` 2 epochs đầu ($324$ bước optimizer) + `Polynomial Decay` ($\text{power}=1.0$) |
+| **Cơ chế lưu Checkpoint (`Multi-Criteria`)** | 3 Checkpoints độc lập | Lưu `best_miou5.pt` ($\text{mIoU}_5$ ISPRS), `best_building_iou.pt` ($\text{IoU}_{\text{Building}}$) và `best_unet_resnet34_rgb_ndsm.pt` ($\text{mIoU}_6$) |
 
 ---
 
@@ -147,7 +153,7 @@ $$\mathcal{L}_{\text{total}}(Y, \hat{Y}) = 0.5 \cdot \mathcal{L}_{\text{CE}}(Y, 
 
 ---
 
-## 5. Thuật Toán Hậu Xử Lý Ghép Cuốn Chiếu 14 Bình Đồ Test & Nén Đầu Ra
+## 5. Thuật Toán Hậu Xử Lý Không Gian, Chỉ Số Đường Viền BIoU & Đa Checkpoint (Mục 5.1 – 5.3 Hồ sơ Mốc)
 
 ### 5.1. Khôi phục độ phân giải không gian (`Bilinear Logit Upsampling`)
 Nội suy song tuyến tính (`F.interpolate(..., mode="bilinear", align_corners=False)`) về $(B, 6, 512, 512)$ trên không gian `logits` trước khi tính `Softmax`/`argmax`.
@@ -159,8 +165,23 @@ Khi tái tạo mặt nạ $\text{Mask}_{\text{RGB+nDSM}}$ cho **14 bình đồ t
    * Chuẩn hóa $\bar{\mathcal{P}} = \mathcal{P}_{\text{acc}} / \max(\mathcal{W}_{\text{count}}, 1.0)$ và lấy $\text{Mask}_{\text{RGB+nDSM}} = \arg\max_{c \in \{0..5\}} \bar{\mathcal{P}}(c, y, x)$.
    * Xuất ảnh $6000 \times 6000$ nén PNG (`optimize=True, compress_level=6`) và lưu file thể tích xác suất nén `.npz` (`np.savez_compressed`, giảm ~10 lần dung lượng so với `.npy` nếu bật `--save_prob_volume`).
    * Xóa ngay `del stitch_buffers[tile_id]` để giải phóng RAM (đảm bảo toàn bộ quá trình ghép 14 bình đồ chỉ chiếm tối đa `~864 MB RAM`).
-3. **Đóng gói nén kết quả tự động (`unet_r34_rgb_ndsm_eval_results.zip`):**
-   * Tự động nén `test_metrics_unet_r34_rgb_ndsm.json`, `training_curves_unet_r34_rgb_ndsm.png`, `28 ảnh visual_comparisons` (2 ảnh/bình đồ Test) và `14 bình đồ 6000x6000` thành 1 file `.zip` duy nhất trong `--output_dir`.
+
+### 5.3. Chỉ Số Đánh Giá Độ Chính Xác Đường Viền (`Boundary IoU - BIoU`) & Cơ Chế Lưu Đa Checkpoint (`Multi-Criteria Checkpointing`)
+Tuân thủ 100% Mục 5.3 của [`MOC_THUC_NGHIEM_BASELINE_RGB.md`](file:///d:/datn%20cv/MOC_THUC_NGHIEM_BASELINE_RGB.md) và [`src/inference_mask_rgb.py`](file:///d:/datn%20cv/src/inference_mask_rgb.py):
+
+1. **Đánh giá độ sắc nét đường viền với `Boundary IoU (BIoU)` ($d = 5\text{ pixels} \equiv 25\text{ cm}$ thực địa):**
+   * Xác định dải biên nội bộ độ dày $d = 5\text{ px}$ qua phép co hình thái học $\text{Erode}_d(M_c) = -\text{MaxPool2d}(-M_c, k=11, s=1)$ sau khi **đệm lặp biên `F.pad(..., (5, 5, 5, 5), mode="replicate")`** để khử hoàn toàn biên giả tại 4 cạnh khung ảnh $512 \times 512$:
+     $$B_d(M_c) = \big(M_c \setminus \text{Erode}_d(M_c)\big) \cap V, \qquad \text{BIoU}_c = \frac{\sum_{i=1}^{N} |B_d(G_c^{(i)}) \cap B_d(P_c^{(i)})|}{\sum_{i=1}^{N} |B_d(G_c^{(i)}) \cup B_d(P_c^{(i)})|}$$
+   * Báo cáo đầy đủ trong bảng kết quả và file JSON:
+     * **`building_iou` ($\text{IoU}_{\text{Building}}$) & `building_biou` ($\text{BIoU}_{\text{Building}}$):** Chỉ số trọng tâm quyết định trực tiếp độ chính xác tích phân thể tích 3D công trình $V_{\text{Building}}$.
+     * **`mIoU_5_foreground_classes` ($\text{mIoU}_5$) & `mBIoU_5_foreground_classes` ($\text{mBIoU}_5$):** Trung bình 5 lớp chính chuẩn bài báo quốc tế ISPRS (không tính *Clutter*).
+     * **`mIoU_all_6_classes` ($\text{mIoU}_6$) & `mBIoU_all_6_classes` ($\text{mBIoU}_6$):** Trung bình trên toàn bộ 6 lớp.
+
+2. **Cơ chế bắt dính Đa Checkpoint trong 1 lượt huấn luyện (`Multi-Criteria Checkpointing`):**
+   Trong mỗi lượt huấn luyện (`30 / 50 / 100 Epochs`), hệ thống tự động theo dõi và lưu độc lập **3 bộ trọng số tối ưu**:
+   * **`checkpoints/best_miou5.pt`:** Đạt đỉnh theo **$\text{mIoU}_5$ (5 lớp chính chuẩn ISPRS, bỏ *Clutter*)** $\rightarrow$ Đánh giá Test & ghép 14 bình đồ $6000 \times 6000$ lưu tại thư mục gốc `<output_dir>/`.
+   * **`checkpoints/best_building_iou.pt`:** Đạt đỉnh theo **$\text{IoU}_{\text{Building}}$ (lớp Tòa nhà `id = 1`)** $\rightarrow$ Tự động chạy lượt đánh giá Test thứ 2 & ghép 14 bình đồ $6000 \times 6000$ lưu riêng tại `<output_dir>/eval_best_building_iou/` để phục vụ trực tiếp bài toán ước lượng thể tích 3D tòa nhà.
+   * **`checkpoints/best_unet_resnet34_rgb_ndsm.pt`:** Đạt đỉnh theo **$\text{mIoU}_6$ (cả 6 lớp)** để tương thích ngược với các thực nghiệm trước.
 
 ---
 
@@ -192,17 +213,23 @@ Khi tái tạo mặt nạ $\text{Mask}_{\text{RGB+nDSM}}$ cho **14 bình đồ t
 │   ├── dataset_rgb_dsm.py                       # (Sẵn có) Dataset nhánh RGB + DSM
 │   ├── dataset_rgb_ndsm.py                      # [SẼ TẠO] PotsdamRGBNDSMDataset: nạp (RGB, nDSM, Mask), chuẩn hóa chiều cao vật lý 3 kênh [LinearHeight, LogHeight, ||∇H||]
 │   ├── model_unet_resnet34_rgb.py               # (Sẵn có) Model U-Net ResNet-34 chỉ RGB
-│   └── model_unet_resnet34_rgb_dsm.py           # (Dùng chung) DualUNetResNet34RGBDSM hỗ trợ cả nhánh DSM và nDSM
-├── train_unet_resnet34_rgb.py                   # (Đã nâng cấp 38 tấm + Streaming Stitch & ZIP)
-├── train_unet_resnet34_rgb_dsm.py               # (Đã nâng cấp 38 tấm + Streaming Stitch & ZIP)
-├── train_unet_resnet34_rgb_ndsm.py              # [SẼ TẠO] Huấn luyện nhánh RGB + nDSM (30/50/100 epochs), ghép cuốn chiếu 14 bình đồ 6000x6000, nén .zip và in bảng đối sánh 3 nhánh: RGB vs RGB+DSM vs RGB+nDSM
+│   ├── model_unet_resnet34_rgb_dsm.py           # (Dùng chung) DualUNetResNet34RGBDSM hỗ trợ cả nhánh DSM và nDSM
+│   └── inference_mask_rgb.py                    # (Đã nâng cấp) SegmentationMetricsAccumulator tích hợp IoU, F1, BIoU (d=5px, replicate pad), Building IoU/BIoU, mIoU5/mBIoU5
+├── train_unet_resnet34_rgb.py                   # (Đã nâng cấp 38 tấm + BIoU + Multi-Checkpoint + Streaming Stitch & ZIP)
+├── train_unet_resnet34_rgb_dsm.py               # (Đã nâng cấp 38 tấm + BIoU + Multi-Checkpoint + Streaming Stitch & ZIP)
+├── train_unet_resnet34_rgb_ndsm.py              # [SẼ TẠO] Huấn luyện nhánh RGB + nDSM (30/50/100 epochs), Multi-Checkpoint (best_miou5 & best_building_iou), ghép cuốn chiếu 14 bình đồ 6000x6000, nén .zip và in bảng đối sánh 3 nhánh
 └── experiments/
     ├── unet_r34_rgb_baseline/
     ├── unet_r34_rgb_dsm_ep{30,50,100}/
     └── unet_r34_rgb_ndsm_ep{30,50,100}/
+        ├── checkpoints/
+        │   ├── best_miou5.pt                    # Checkpoint đỉnh theo mIoU_5 (5 lớp chính ISPRS)
+        │   ├── best_building_iou.pt             # Checkpoint đỉnh theo IoU_Building (lớp Tòa nhà id=1)
+        │   ├── best_unet_resnet34_rgb_ndsm.pt   # Checkpoint đỉnh theo mIoU_6 (cả 6 lớp)
+        │   └── last_checkpoint.pt               # Hỗ trợ Auto-Resume
+        ├── training_curves_unet_r34_rgb_ndsm.png
+        ├── test_metrics_unet_r34_rgb_ndsm.json  # Kết quả Test (IoU, BIoU, F1, Precision, Recall) của best_miou5.pt
+        ├── Mask_RGB_nDSM_Outputs/               # 14 bình đồ 6000x6000 & 28 ảnh compare của best_miou5.pt
+        ├── eval_best_building_iou/              # Kết quả Test & 14 bình đồ 6000x6000 riêng của best_building_iou.pt (phục vụ tính thể tích 3D)
+        └── unet_r34_rgb_ndsm_eval_results.zip   # Gói ZIP nén toàn bộ kết quả báo cáo
 ```
-
-### Lộ trình 3 file cần viết bổ sung khi triển khai nhánh `RGB + nDSM`:
-1. **`scripts/prepare_potsdam_ndsm_cache.py`:** Quét tự động `ndsm_potsdam_<RR>_<CC>.tif` (hoặc `pred_ndsm.tif` từ thư mục `--ndsm_dir`), đồng bộ 38 bình đồ (`18/6/14`), xử lý `nodata` & lệch biên pixel (`03_13`, `07_09`), cắt ngưỡng âm $\text{nDSM} < 0 \rightarrow 0.0\text{ m}$ và xuất 5.472 mảnh `data/potsdam_512/{train,val,test}/ndsm/*.npy`.
-2. **`src/dataset_rgb_ndsm.py`:** Xây dựng hàm `compute_ndsm_3ch_features` (`[Linear Height, Log Height, Edge Gradient ||∇H||_2]`) và lớp `PotsdamRGBNDSMDataset` với `Synchronized Nadir Augmentation`.
-3. **`train_unet_resnet34_rgb_ndsm.py`:** Tái sử dụng kiến trúc `DualUNetResNet34RGBDSM` trong [`src/model_unet_resnet34_rgb_dsm.py`](file:///d:/datn%20cv/src/model_unet_resnet34_rgb_dsm.py), hỗ trợ `--epochs {30,50,100}` và `--output_dir`, ghép cuốn chiếu 14 bình đồ Test $6000 \times 6000$, nén gói `unet_r34_rgb_ndsm_eval_results.zip` và tự động đối sánh kết quả với nhánh `RGB` và `RGB + DSM` ở cùng mốc Epochs.

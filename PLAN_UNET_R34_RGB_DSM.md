@@ -180,16 +180,22 @@ $$\mathcal{L}_{\text{total}}(Y, \hat{Y}) = 0.5 \cdot \mathcal{L}_{\text{CE}}(Y, 
 ### 5.1. Khôi phục độ phân giải không gian (`Bilinear Logit Upsampling`)
 Mọi phép nâng độ phân giải trong `UNetDecoder` và bước khôi phục từ $256 \times 256$ lên $512 \times 512$ đều dùng nội suy song tuyến tính (`F.interpolate(..., mode="bilinear", align_corners=False)`) trên không gian đặc trưng/`logits` trước khi tính `Softmax`/`argmax`.
 
-### 5.2. Thuật toán Tích lũy Thể tích Xác suất 3D & Ghép mảnh Bình đồ (`3D Probability Volume Blending & Stitching`)
-Khi tái tạo mặt nạ dự đoán $\text{Mask}_{\text{RGB+DSM}}$ cho bình đồ lớn $6000 \times 6000$ trên tập Test (`3_14` và `5_14`) từ 144 cặp mảnh cắt `(RGB_k, DSM_k)` kích thước $512 \times 512$ theo lưới `grid_offsets`:
-1. Khởi tạo tensor tích lũy xác suất $\mathcal{P}_{\text{acc}} \in \mathbb{R}^{6 \times 6000 \times 6000}$ bằng $0$ và ma trận đếm số lần chồng lấn $\mathcal{W}_{\text{count}} \in \mathbb{R}^{1 \times 6000 \times 6000}$ bằng $0$.
+### 5.2. Thuật toán Ghép Cuốn Chiếu 14 Bình Đồ Test (`On-Demand Streaming 3D Probability Volume Stitching`) & Đóng Gói Nén
+Khi tái tạo mặt nạ dự đoán $\text{Mask}_{\text{RGB+DSM}}$ cho **14 bình đồ lớn $6000 \times 6000$ trên tập Test (`2.016` mảnh)** từ 144 cặp mảnh cắt `(RGB_k, DSM_k)` kích thước $512 \times 512$/bình đồ theo lưới `grid_offsets`:
+1. Cấp phát cuốn chiếu bộ đệm $\mathcal{P}_{\text{acc}} \in \mathbb{R}^{6 \times 6000 \times 6000}$ và $\mathcal{W}_{\text{count}} \in \mathbb{R}^{1 \times 6000 \times 6000}$ khi gặp mảnh đầu tiên của `tile_id`.
 2. Với mỗi mảnh thứ $k \in \{1..144\}$ tại tọa độ góc trên-trái $(y_0, x_0)$, đưa cặp `(RGB_k, DSM_k)` qua `DualUNetResNet34RGBDSM` để tính xác suất $P_k = \text{Softmax}(\text{logits}_k) \in [0, 1]^{6 \times 512 \times 512}$ và cộng tích lũy:
-   $$\mathcal{P}_{\text{acc}}[:, y_0:y_0+512, x_0:x_0+512] \mathrel{+}= P_k$$
-   $$\mathcal{W}_{\text{count}}[:, y_0:y_0+512, x_0:x_0+512] \mathrel{+}= 1.0$$
-3. Chuẩn hóa thể tích xác suất trung bình trên toàn bình đồ:
-   $$\bar{\mathcal{P}}(c, y, x) = \frac{\mathcal{P}_{\text{acc}}(c, y, x)}{\max(\mathcal{W}_{\text{count}}(1, y, x), 1.0)}$$
-4. Trích xuất mặt nạ phân đoạn cuối cùng:
-   $$\text{Mask}_{\text{RGB+DSM}}(y, x) = \arg\max_{c \in \{0..5\}} \bar{\mathcal{P}}(c, y, x)$$
+   $$\mathcal{P}_{\text{acc}}[:, y_0:y_0+512, x_0:x_0+512] \mathrel{+}= P_k, \qquad \mathcal{W}_{\text{count}}[:, y_0:y_0+512, x_0:x_0+512] \mathrel{+}= 1.0$$
+3. Ngay khi gom đủ 144 mảnh của bình đồ đó: chuẩn hóa $\bar{\mathcal{P}} = \mathcal{P}_{\text{acc}} / \max(\mathcal{W}_{\text{count}}, 1.0)$, trích xuất $\text{Mask}_{\text{RGB+DSM}} = \arg\max_{c \in \{0..5\}} \bar{\mathcal{P}}(c, y, x)$, lưu ảnh PNG nén (`compress_level=6`), lưu file xác suất `.npz` nén (`np.savez_compressed` nếu bật `--save_prob_volume`) và xóa ngay `del stitch_buffers[tile_id]` để giải phóng RAM ($\le 864\text{ MB}$).
+
+### 5.3. Chỉ Số Đánh Giá Độ Chính Xác Đường Viền (`Boundary IoU - BIoU`) & Cơ Chế Lưu Đa Checkpoint (`Multi-Criteria Checkpointing`)
+Đồng bộ 100% với Mục 5.3 của [`MOC_THUC_NGHIEM_BASELINE_RGB.md`](file:///d:/datn%20cv/MOC_THUC_NGHIEM_BASELINE_RGB.md) phục vụ mục tiêu hạ nguồn **Ước lượng thể tích 3D tòa nhà ($V_{\text{Building}} = \sum_{(y,x)\in\widehat{\Omega}_{\text{Building}}} H_{\text{nDSM}}(y,x)\cdot \Delta S$)**:
+1. **Boundary IoU ($\text{BIoU}$, bán kính dải biên $d = 5\text{ px} \equiv 25\text{ cm}$ thực địa):**
+   - Xác định dải biên nội bộ $B_d(M_c) = (M_c \setminus \text{Erode}_d(M_c)) \cap V$ qua phép co hình thái học `MaxPool2d(k=11)` sau khi đệm lặp biên `F.pad(..., (5, 5, 5, 5), mode="replicate")` để khử biên giả tại 4 cạnh mảnh cắt $512 \times 512$.
+   - Báo cáo đầy đủ $\text{BIoU}_{\text{Building}}$ (`building_biou`), $\text{mBIoU}_5$ (`mBIoU_5_foreground_classes`, bỏ *Clutter*) và $\text{mBIoU}_6$ (`mBIoU_all_6_classes`).
+2. **Cơ chế bắt dính Đa Checkpoint trong 1 lượt huấn luyện (`Multi-Criteria Checkpointing` — Hỗ trợ `--epochs {30, 50, 100}`):**
+   - `checkpoints/best_miou5.pt`: Đạt đỉnh theo **$\text{mIoU}_5$ (5 lớp chính ISPRS)** $\rightarrow$ Đánh giá Test & ghép 14 bình đồ $6000 \times 6000$ tại thư mục gốc `<output_dir>/`.
+   - `checkpoints/best_building_iou.pt`: Đạt đỉnh theo **$\text{IoU}_{\text{Building}}$ (lớp Tòa nhà `id = 1`)** $\rightarrow$ Đánh giá Test & ghép 14 bình đồ $6000 \times 6000$ lưu riêng tại `<output_dir>/eval_best_building_iou/`.
+   - `checkpoints/best_unet_resnet34_rgb_dsm.pt`: Đạt đỉnh theo **$\text{mIoU}_6$ (cả 6 lớp)** để tương thích ngược, kèm đóng gói `unet_r34_rgb_dsm_eval_results.zip`.
 
 ---
 

@@ -119,15 +119,17 @@ Mọi mảnh ảnh `I in [0, 255]^(3×512×512)` (cả Train, Val, Test) đều 
 ### 5.1. Khôi phục độ phân giải không gian
 Nội suy song tuyến tính (`mode="bilinear", align_corners=False`) được thực hiện trước tầng phân loại / trên không gian `logits` `(6 × 512 × 512)` trước khi lấy `Softmax`.
 
-### 5.2. Thuật toán Tích lũy Thể tích Xác suất 3D & Ghép mảnh Bình đồ (`3D Probability Volume Blending & Stitching`)
-Khi đánh giá và tái tạo mặt nạ phân đoạn cho bình đồ gốc `6000 × 6000` từ 144 mảnh cắt `512 × 512` theo lưới `grid_offsets`:
-1. Khởi tạo `P_acc` (`6 × 6000 × 6000`) = 0 và `W_count` (`1 × 6000 × 6000`) = 0.
+### 5.2. Thuật toán Tích lũy Thể tích Xác suất 3D & Ghép Cuốn Chiếu 14 Bình Đồ Test (`On-Demand Streaming 3D Probability Volume Stitching`)
+Khi đánh giá và tái tạo mặt nạ phân đoạn cho 14 bình đồ Test (`2.016` mảnh) về kích thước gốc `6000 × 6000`:
+1. Cấp phát cuốn chiếu bộ đệm `P_acc` (`6 × 6000 × 6000`) = 0 và `W_count` (`1 × 6000 × 6000`) = 0 khi gặp mảnh đầu tiên của `tile_id`.
 2. Với mỗi mảnh `k in {1..144}` tại tọa độ góc trên-trái `(y_0, x_0) in grid_offsets × grid_offsets`, tính `P_k = Softmax(logits_k)` (`6 × 512 × 512`) và cộng tích lũy:
    `P_acc[:, y_0:y_0+512, x_0:x_0+512] += P_k`, `W_count[:, y_0:y_0+512, x_0:x_0+512] += 1.0`
-3. Chuẩn hóa thể tích xác suất trung bình:
-   `P_bar = P_acc / max(W_count, 1.0)`
-4. Trích xuất mặt nạ dự đoán cuối cùng:
-   `Mask_RGB = argmax(P_bar, dim=0)`
+3. Ngay khi gom đủ 144 mảnh của bình đồ đó: chuẩn hóa `P_bar = P_acc / max(W_count, 1.0)`, trích xuất `Mask_RGB = argmax(P_bar, dim=0)`, lưu ảnh PNG nén (`compress_level=6`), lưu `.npz` nén (nếu bật `--save_prob_volume`) và giải phóng `del stitch_buffers[tile_id]` ngay lập tức.
+
+### 5.3. Chỉ Số Đánh Giá Độ Chính Xác Đường Viền (`Boundary IoU - BIoU`) & Cơ Chế Lưu Đa Checkpoint
+Đồng bộ 100% với Mục 5.3 của [`MOC_THUC_NGHIEM_BASELINE_RGB.md`](file:///d:/datn%20cv/MOC_THUC_NGHIEM_BASELINE_RGB.md) phục vụ mục tiêu hạ nguồn **Ước lượng thể tích 3D tòa nhà ($V_{\text{Building}} = \sum H_{\text{nDSM}} \cdot \Delta S$)**:
+1. **Boundary IoU ($\text{BIoU}$, bán kính dải biên $d = 5\text{ px} \equiv 25\text{ cm}$):** Tính dải biên nội bộ $B_d(M_c) = (M_c \setminus \text{Erode}_d(M_c)) \cap V$ với đệm lặp biên `F.pad(..., (5, 5, 5, 5), mode="replicate")` khử biên giả 4 cạnh mảnh cắt. Báo cáo $\text{BIoU}_{\text{Building}}$, $\text{mBIoU}_5$ (5 lớp chính ISPRS) và $\text{mBIoU}_6$.
+2. **Lưu Đa Checkpoint (`Multi-Criteria Checkpointing`):** Tự động lưu 3 bộ trọng số `best_miou5.pt` (theo $\text{mIoU}_5$ ISPRS), `best_building_iou.pt` (theo $\text{IoU}_{\text{Building}}$, đánh giá riêng vào `eval_best_building_iou/`) và `best_unet_resnet34_rgb.pt` (theo $\text{mIoU}_6$), kèm đóng gói `unet_r34_rgb_eval_results.zip`.
 
 ---
 

@@ -6,7 +6,7 @@
 > **Mục tiêu cốt lõi của Đồ án (Downstream Core Objective):**  
 > Ước lượng và đánh giá **thể tích 3D của các tòa nhà (3D Building Volume Estimation)** qua các phương pháp kết hợp phân đoạn ngữ nghĩa ảnh trực giao ($\text{RGB}$, $\text{RGB+DSM}$, $\text{RGB+nDSM}$) và mô hình độ cao số ($\text{DSM} / \text{DTM} / \text{nDSM}$):
 > $$V_{\text{Building}} = \sum_{(y, x) \in \widehat{\Omega}_{\text{Building}}} H_{\text{nDSM}}(y, x) \cdot \Delta S, \qquad \Delta S = \text{GSD}^2 = 0.05 \times 0.05 = 0.0025\text{ m}^2/\text{pixel}$$
-> Do đó, bên cạnh chỉ số chuẩn quốc tế **$\text{mIoU}_5$ (5 lớp chính ISPRS, bỏ *Clutter*)**, các thực nghiệm tập trung phân tích sâu độ chính xác của **lớp Tòa nhà (`class_id = 1: Building` — $\text{IoU}_{\text{Building}}, \text{F1}_{\text{Building}}, \text{Precision}_{\text{Building}}, \text{Recall}_{\text{Building}}$)** cũng như khả năng phân tách ranh giới giữa **Tòa nhà (*Building*)** với **Cây cao (*Tree*)** và **Bề mặt không thấm (*Impervious surfaces*)** để chống rò rỉ hoặc hao hụt thể tích 3D.
+> Do đó, bên cạnh các chỉ số chuẩn quốc tế **$\text{mIoU}_5$ & $\text{mBIoU}_5$ (5 lớp chính ISPRS, bỏ *Clutter*)**, các thực nghiệm tập trung phân tích sâu độ chính xác diện tích và đường viền của **lớp Tòa nhà (`class_id = 1: Building` — $\text{IoU}_{\text{Building}}, \text{BIoU}_{\text{Building}}, \text{F1}_{\text{Building}}, \text{Precision}_{\text{Building}}, \text{Recall}_{\text{Building}}$)** cũng như khả năng phân tách ranh giới giữa **Tòa nhà (*Building*)** với **Cây cao (*Tree*)** và **Bề mặt không thấm (*Impervious surfaces*)** để chống rò rỉ hoặc hao hụt thể tích 3D.
 
 ---
 
@@ -42,14 +42,14 @@ Cấu hình đầy đủ 38 bình đồ được lưu tại [`configs/potsdam_38
     $$\text{bit\_code} = \mathbb{I}(R > 128) \cdot 4 + \mathbb{I}(G > 128) \cdot 2 + \mathbb{I}(B > 128)$$
   - Bảng ánh xạ 6 lớp và phân bố tỷ lệ điểm ảnh thực tế:
 
-| Mã lớp (`id`) | Tên lớp (ISPRS) | Tên tiếng Việt | Màu RGB gốc | Mã 3-bit | Tỷ lệ Train | Tỷ lệ Val | Tỷ lệ Test |
+| Mã lớp (`id`) | Tên lớp (ISPRS) | Tên tiếng Việt | Màu RGB gốc | Mã 3-bit | Tỷ lệ Train (18 tấm) | Tỷ lệ Val (6 tấm) | Tỷ lệ Test (14 tấm) |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **`0`** | *Impervious surfaces* | Đường / Bề mặt không thấm | `(255, 255, 255)` | `7` (`111`) | 25.10% | 26.09% | 23.99% |
-| **`1`** | *Building* | Tòa nhà | `(0, 0, 255)` | `1` (`001`) | 20.88% | 25.55% | 23.57% |
-| **`2`** | *Low vegetation* | Thảm thực vật thấp | `(0, 255, 255)` | `3` (`011`) | 27.60% | 21.97% | 23.93% |
-| **`3`** | *Tree* | Cây cao | `(0, 255, 0)` | `2` (`010`) | 20.73% | 19.74% | 21.69% |
-| **`4`** | *Car* | Xe hơi | `(255, 255, 0)` | `6` (`110`) | 1.39% | 1.84% | 1.58% |
-| **`5`** | *Clutter/background* | Nền / Vật thể khác | `(255, 0, 0)` | `4` (`100`) | 4.30% | 4.81% | 5.24% |
+| **`0`** | *Impervious surfaces* | Đường / Bề mặt không thấm | `(255, 255, 255)` | `7` (`111`) | 26.88% | 33.17% | 31.47% |
+| **`1`** | *Building* | Tòa nhà | `(0, 0, 255)` | `1` (`001`) | 25.00% | 31.88% | 23.92% |
+| **`2`** | *Low vegetation* | Thảm thực vật thấp | `(0, 255, 255)` | `3` (`011`) | 24.67% | 20.14% | 21.01% |
+| **`3`** | *Tree* | Cây cao | `(0, 255, 0)` | `2` (`010`) | 15.89% | 10.83% | 17.04% |
+| **`4`** | *Car* | Xe hơi | `(255, 255, 0)` | `6` (`110`) | 1.54% | 2.14% | 1.97% |
+| **`5`** | *Clutter/background* | Nền / Vật thể khác | `(255, 0, 0)` | `4` (`100`) | 6.01% | 1.84% | 4.59% |
 
 - **Định dạng lưu trữ trong [`potsdam_rgb_12tiles_512.zip`](file:///d:/datn%20cv/potsdam_rgb_12tiles_512.zip) (`216.12 MB`):**
   - Ảnh RGB: `.jpg` (`quality=96, subsampling=0`, 3 kênh `RGB`).
@@ -140,6 +140,27 @@ Khi tái tạo mặt nạ $\text{Mask}_{\text{RGB}}$ cho toàn bộ bình đồ 
    $$\text{Mask}_{\text{RGB}}(y, x) = \arg\max_{c \in \{0..5\}} \bar{\mathcal{P}}(c, y, x)$$
 
 *(Thể tích xác suất $\bar{\mathcal{P}} \in [0, 1]^{6 \times H \times W}$ này cũng chính là đầu ra trung gian để hợp nhất xác suất — Late/Score Fusion — hoặc hậu xử lý hình học 3D với nhánh độ cao `nDSM` ở bước tiếp theo).*
+
+### 5.3. Chỉ Số Đánh Giá Độ Chính Xác Đường Viền (`Boundary IoU - BIoU`) & Cơ Chế Lưu Đa Checkpoint
+
+Do phần lớn sai số khi tích phân thể tích 3D tòa nhà ($\Delta V_{\text{Building}}$) phát sinh tại vùng ranh giới mép tường (nơi chiều cao $H_{\text{nDSM}}$ thay đổi đột ngột từ $0\text{ m}$ lên $10 - 20\text{ m}$ hoặc tiếp giáp tán cây cao *Tree*), bộ đánh giá [`src/inference_mask_rgb.py`](file:///d:/datn%20cv/src/inference_mask_rgb.py) tích hợp chỉ số **Boundary IoU ($\text{BIoU}$, Cheng et al., CVPR 2021)** bên cạnh $\text{IoU}$ diện tích truyền thống:
+
+1. **Công thức toán học của $\text{BIoU}$ với bán kính dải biên $d = 5\text{ pixels}$ ($\equiv 25\text{ cm}$ thực địa):**
+   - Với mặt nạ nhị phân Ground Truth $G_c \in \{0, 1\}^{H \times W}$ và Dự đoán $P_c \in \{0, 1\}^{H \times W}$ của lớp $c \in \{0..5\}$, dải biên nội bộ độ dày $d$ pixels tính từ đường viền vật thể được xác định qua phép co hình thái học ($\text{Erode}_d$ với nhân $(2d+1) \times (2d+1) = 11 \times 11$):
+     $$B_d(M_c) = \big(M_c \setminus \text{Erode}_d(M_c)\big) \cap V, \qquad V = \{(y, x) \mid Y(y, x) \neq 255\}$$
+   - **Khử biên giả tại 4 cạnh khung ảnh $512 \times 512$ (`Replicate Edge Padding`):** Trước khi thực hiện phép co $\text{Erode}_d(M_c) = -\text{MaxPool2d}(-M_c, k=2d+1)$, mặt nạ được đệm lặp biên `F.pad(..., (d, d, d, d), mode="replicate")` để các tòa nhà bị cắt ngang ở rìa mảnh không sinh ra đường biên nhân tạo dọc theo cạnh mảnh cắt.
+   - **Tích lũy toàn cục trên toàn tập Validation (864 mảnh) & Test (2.016 mảnh):**
+     $$\text{BIoU}_c = \frac{\sum_{i=1}^{N} \big| B_d(G_c^{(i)}) \cap B_d(P_c^{(i)}) \big|}{\sum_{i=1}^{N} \big| B_d(G_c^{(i)}) \cup B_d(P_c^{(i)}) \big|}$$
+   - Các chỉ số xuất ra:
+     - **$\text{BIoU}_{\text{Building}}$ (`building_biou`):** Độ chính xác đường viền mép mái nhà (lớp `id = 1`).
+     - **$\text{mBIoU}_5$ (`mBIoU_5_foreground_classes`):** Trung bình Boundary IoU của 5 lớp chính chuẩn ISPRS (bỏ *Clutter*).
+     - **$\text{mBIoU}_6$ (`mBIoU_all_6_classes`):** Trung bình Boundary IoU của cả 6 lớp.
+
+2. **Cơ chế bắt dính Đa Checkpoint trong 1 lượt huấn luyện (`Multi-Criteria Checkpointing`):**
+   Trong mỗi chu kỳ huấn luyện (30 / 50 / 100 Epochs), hệ thống tự động theo dõi và lưu độc lập 3 bộ trọng số tối ưu:
+   - `checkpoints/best_miou5.pt`: Đạt đỉnh theo **$\text{mIoU}_5$ (5 lớp chính chuẩn bài báo ISPRS, bỏ *Clutter*)** $\rightarrow$ Đánh giá Test lưu tại thư mục gốc `<output_dir>/`.
+   - `checkpoints/best_building_iou.pt`: Đạt đỉnh theo **$\text{IoU}_{\text{Building}}$ (lớp Tòa nhà `id = 1`)** $\rightarrow$ Đánh giá Test & ghép 14 bình đồ $6000 \times 6000$ lưu riêng tại `<output_dir>/eval_best_building_iou/` để phục vụ trực tiếp bài toán tính thể tích 3D công trình.
+   - `checkpoints/best_unet_resnet34_rgb_dsm.pt`: Đạt đỉnh theo **$\text{mIoU}_6$ (cả 6 lớp)** để tương thích ngược với các thực nghiệm trước.
 
 ---
 

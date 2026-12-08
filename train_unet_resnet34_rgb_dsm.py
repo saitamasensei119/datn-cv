@@ -196,6 +196,11 @@ def main():
     last_ckpt_path = ckpt_dir / "last_checkpoint.pt"
     curves_path = out_dir / "training_curves_unet_r34_rgb_dsm.png"
     history_json_path = out_dir / "training_history.json"
+    gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
+    train_peak_vram_allocated_mb = 0.0
+    train_peak_vram_reserved_mb = 0.0
+    total_train_time_sec = 0.0
+    epoch_times_sec: list[float] = []
 
     # 4. Huấn luyện 30/50/100 Epochs (nếu không bật --eval_only)
     if not args.eval_only:
@@ -236,14 +241,18 @@ def main():
         best_val_miou = 0.0
         best_val_miou5 = 0.0
         best_val_bld_iou = 0.0
+        best_val_bld_biou = 0.0
         history = {
             "train_loss": [],
             "val_loss": [],
             "val_mIoU_6cls": [],
             "val_mIoU_5cls": [],
+            "val_mBIoU_5cls": [],
             "val_building_iou": [],
+            "val_building_biou": [],
             "val_mF1_6cls": [],
             "val_OA": [],
+            "epoch_time_sec": [],
         }
 
         if last_ckpt_path.exists():
@@ -256,22 +265,34 @@ def main():
             best_val_miou = ckpt.get("best_val_miou", 0.0)
             best_val_miou5 = ckpt.get("best_val_miou5", 0.0)
             best_val_bld_iou = ckpt.get("best_val_bld_iou", 0.0)
+            best_val_bld_biou = ckpt.get("best_val_bld_biou", 0.0)
+            train_peak_vram_allocated_mb = ckpt.get("train_peak_vram_allocated_mb", 0.0)
+            train_peak_vram_reserved_mb = ckpt.get("train_peak_vram_reserved_mb", 0.0)
+            total_train_time_sec = float(ckpt.get("total_train_time_sec", 0.0))
             loaded_hist = ckpt.get("history", {})
             for k in history:
                 if k in loaded_hist:
                     history[k] = loaded_hist[k]
+            if total_train_time_sec == 0.0 and history["epoch_time_sec"]:
+                total_train_time_sec = float(sum(history["epoch_time_sec"]))
             print(
                 f"=> Tiếp tục từ Epoch {start_epoch}/{args.epochs} "
-                f"(Best mIoU-5: {best_val_miou5:.2f}% | Best Building IoU: {best_val_bld_iou:.2f}% | Best mIoU-6: {best_val_miou:.2f}%)"
+                f"(Best mIoU-5: {best_val_miou5:.2f}% | Best Building IoU: {best_val_bld_iou:.2f}% | "
+                f"Best Building BIoU: {best_val_bld_biou:.2f}% | Best mIoU-6: {best_val_miou:.2f}% | "
+                f"Đã train: {total_train_time_sec / 60.0:.2f} phút)"
             )
+            del ckpt
 
         val_tracker = SegmentationMetricsAccumulator(num_classes=6, ignore_index=255)
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+            torch.cuda.reset_peak_memory_stats(device)
 
         for epoch in range(start_epoch, args.epochs + 1):
-            t_ep = time.time()
+            if torch.cuda.is_available():
+                torch.cuda.synchronize(device)
+            t_ep = time.perf_counter()
             model.train()
             running_train_loss = 0.0
             optimizer.zero_grad(set_to_none=True)
@@ -326,9 +347,16 @@ def main():
             avg_val_loss = running_val_loss / len(val_loader)
             val_metrics = val_tracker.compute()
 
+            if torch.cuda.is_available():
+                torch.cuda.synchronize(device)
+            dt = time.perf_counter() - t_ep
+            total_train_time_sec += dt
+
             miou_6 = val_metrics["mIoU_all_6_classes"]
             miou_5 = val_metrics["mIoU_5_foreground_classes"]
+            mbiou_5 = val_metrics["mBIoU_5_foreground_classes"]
             bld_iou = val_metrics["per_class"][1]["iou"]
+            bld_biou = val_metrics["per_class"][1]["biou"]
             mf1_6 = val_metrics["mF1_all_6_classes"]
             oa = val_metrics["overall_accuracy"]
 
@@ -336,9 +364,15 @@ def main():
             history["val_loss"].append(avg_val_loss)
             history["val_mIoU_6cls"].append(miou_6)
             history["val_mIoU_5cls"].append(miou_5)
+            history["val_mBIoU_5cls"].append(mbiou_5)
             history["val_building_iou"].append(bld_iou)
+            history["val_building_biou"].append(bld_biou)
             history["val_mF1_6cls"].append(mf1_6)
             history["val_OA"].append(oa)
+            history["epoch_time_sec"].append(round(dt, 2))
+
+            if bld_biou > best_val_bld_biou:
+                best_val_bld_biou = bld_biou
 
             # 1) Lưu checkpoint tốt nhất theo mIoU 5 lớp chính (chuẩn bài báo ISPRS - bỏ Clutter)
             is_best_miou5 = miou_5 > best_val_miou5
@@ -352,6 +386,7 @@ def main():
                         "best_val_miou": miou_6,
                         "best_val_miou5": best_val_miou5,
                         "best_val_bld_iou": bld_iou,
+                        "best_val_bld_biou": bld_biou,
                         "model_state_dict": model.state_dict(),
                         "metrics": val_metrics,
                     },
@@ -370,6 +405,7 @@ def main():
                         "best_val_miou": miou_6,
                         "best_val_miou5": miou_5,
                         "best_val_bld_iou": best_val_bld_iou,
+                        "best_val_bld_biou": bld_biou,
                         "model_state_dict": model.state_dict(),
                         "metrics": val_metrics,
                     },
@@ -388,12 +424,20 @@ def main():
                         "best_val_miou": best_val_miou,
                         "best_val_miou5": miou_5,
                         "best_val_bld_iou": bld_iou,
+                        "best_val_bld_biou": bld_biou,
                         "model_state_dict": model.state_dict(),
                         "metrics": val_metrics,
                     },
                     best_ckpt_path,
                 )
 
+            if torch.cuda.is_available():
+                cur_alloc_mb = torch.cuda.max_memory_allocated(device) / (1024 ** 2)
+                cur_res_mb = torch.cuda.max_memory_reserved(device) / (1024 ** 2)
+                train_peak_vram_allocated_mb = max(train_peak_vram_allocated_mb, cur_alloc_mb)
+                train_peak_vram_reserved_mb = max(train_peak_vram_reserved_mb, cur_res_mb)
+
+            avg_ep_sec_now = total_train_time_sec / max(1, len(history["epoch_time_sec"]))
             torch.save(
                 {
                     "epoch": epoch,
@@ -403,6 +447,10 @@ def main():
                     "best_val_miou": best_val_miou,
                     "best_val_miou5": best_val_miou5,
                     "best_val_bld_iou": best_val_bld_iou,
+                    "best_val_bld_biou": best_val_bld_biou,
+                    "train_peak_vram_allocated_mb": round(train_peak_vram_allocated_mb, 2),
+                    "train_peak_vram_reserved_mb": round(train_peak_vram_reserved_mb, 2),
+                    "total_train_time_sec": round(total_train_time_sec, 2),
                     "history": history,
                 },
                 last_ckpt_path,
@@ -412,9 +460,19 @@ def main():
                 json.dump(
                     {
                         "last_epoch": epoch,
+                        "gpu_name": gpu_name,
+                        "total_params_m": round(total_params, 2),
+                        "trainable_params_m": round(trainable_params, 2),
                         "best_val_miou5": best_val_miou5,
                         "best_val_bld_iou": best_val_bld_iou,
+                        "best_val_bld_biou": best_val_bld_biou,
                         "best_val_miou6": best_val_miou,
+                        "train_peak_vram_allocated_mb": round(train_peak_vram_allocated_mb, 2),
+                        "train_peak_vram_reserved_mb": round(train_peak_vram_reserved_mb, 2),
+                        "total_train_time_sec": round(total_train_time_sec, 2),
+                        "total_train_time_min": round(total_train_time_sec / 60.0, 2),
+                        "total_train_time_hours": round(total_train_time_sec / 3600.0, 4),
+                        "avg_epoch_time_sec": round(avg_ep_sec_now, 2),
                         "history": history,
                     },
                     f,
@@ -422,7 +480,6 @@ def main():
                     ensure_ascii=False,
                 )
 
-            dt = time.time() - t_ep
             tags = []
             if is_best_miou5:
                 tags.append("★BEST-mIoU5")
@@ -432,14 +489,23 @@ def main():
                 tags.append("★BEST-mIoU6")
             star = f" [{' | '.join(tags)}]" if tags else ""
             print(
-                f"Epoch {epoch:02d}/{args.epochs:02d} ({dt:.1f}s) | "
+                f"Epoch {epoch:02d}/{args.epochs:02d} ({dt:.1f}s | Σ={total_train_time_sec / 60.0:.1f}m) | "
                 f"Train Loss: {avg_train_loss:.4f} | Val Loss: {avg_val_loss:.4f} | "
-                f"Val mIoU(5-ISPRS): {miou_5:.2f}% | Building IoU: {bld_iou:.2f}% | "
-                f"mIoU(6): {miou_6:.2f}% | OA: {oa:.2f}%{star}"
+                f"Val mIoU(5): {miou_5:.2f}% | Building IoU: {bld_iou:.2f}% (BIoU: {bld_biou:.2f}%) | "
+                f"mIoU(6): {miou_6:.2f}% | OA: {oa:.2f}% | VRAM: {train_peak_vram_allocated_mb:.0f}MB{star}"
             )
 
+        epoch_times_sec = list(history["epoch_time_sec"])
+        avg_ep_final = total_train_time_sec / max(1, len(epoch_times_sec))
+        print(
+            f"[TRAIN DONE] Tổng thời gian huấn luyện ({len(epoch_times_sec)} epochs): "
+            f"{total_train_time_sec:.1f}s ({total_train_time_sec / 60.0:.2f} phút = "
+            f"{total_train_time_sec / 3600.0:.4f} giờ GPU) | TB: {avg_ep_final:.1f}s/epoch | "
+            f"Peak VRAM Train: {train_peak_vram_allocated_mb:.2f} MB"
+        )
+
         if plt is not None:
-            fig, ax = plt.subplots(1, 2, figsize=(13.5, 4.6))
+            fig, ax = plt.subplots(1, 2, figsize=(13.8, 4.8))
             ax[0].plot(history["train_loss"], label="Train Loss", marker="o")
             ax[0].plot(history["val_loss"], label="Val Loss", marker="s")
             ax[0].set_title("Biểu đồ Hàm mất mát (0.5 CE + 0.5 Macro Soft Dice)")
@@ -449,19 +515,60 @@ def main():
 
             if history.get("val_building_iou"):
                 ax[1].plot(history["val_building_iou"], label="Val Building IoU (%)", marker="*")
+            if history.get("val_building_biou"):
+                ax[1].plot(history["val_building_biou"], label="Val Building BIoU - Viền (%)", marker="P", linestyle="--")
             ax[1].plot(history["val_mIoU_5cls"], label="Val mIoU 5-cls ISPRS (%)", marker="d")
             ax[1].plot(history["val_mIoU_6cls"], label="Val mIoU 6-cls (%)", marker="o")
             ax[1].plot(history["val_mF1_6cls"], label="Val mF1 6-cls (%)", marker="s")
             ax[1].plot(history["val_OA"], label="Val OA (%)", marker="^")
             ax[1].set_title("Độ chính xác Validation (Dual-UNet ResNet-34 RGB+DSM | 18/6/14)")
             ax[1].set_xlabel("Epoch")
-            ax[1].legend(fontsize=8.5)
+            ax[1].legend(fontsize=8.0)
             ax[1].grid(True, alpha=0.3)
             plt.tight_layout()
             plt.savefig(curves_path, dpi=200)
             plt.close(fig)
 
+        # Giải phóng toàn bộ trạng thái pha Train (AdamW, GradScaler, tensor cuối batch) khỏi GPU trước khi đo VRAM pha Test
+        model.zero_grad(set_to_none=True)
+        del optimizer, scheduler, scaler
+        imgs = dsms = lbls = out = raw_loss = loss = v_loss = batch = None
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
     # 5. Đánh giá định lượng trên tập Test độc lập (14 bình đồ = 2.016 mảnh) cho các Best Checkpoints
+    # Khôi phục thông số Peak VRAM & Tổng thời gian Train nếu chạy --eval_only (hỗ trợ fallback từ JSON sang last_checkpoint.pt)
+    if train_peak_vram_allocated_mb == 0.0 or total_train_time_sec == 0.0 or not epoch_times_sec:
+        if history_json_path.exists():
+            try:
+                with open(history_json_path, "r", encoding="utf-8") as f:
+                    h_saved = json.load(f)
+                if train_peak_vram_allocated_mb == 0.0:
+                    train_peak_vram_allocated_mb = float(h_saved.get("train_peak_vram_allocated_mb", 0.0))
+                    train_peak_vram_reserved_mb = float(h_saved.get("train_peak_vram_reserved_mb", 0.0))
+                if not epoch_times_sec:
+                    epoch_times_sec = list((h_saved.get("history") or {}).get("epoch_time_sec") or [])
+                if total_train_time_sec == 0.0:
+                    total_train_time_sec = float(h_saved.get("total_train_time_sec", 0.0))
+            except Exception:
+                pass
+        if (train_peak_vram_allocated_mb == 0.0 or total_train_time_sec == 0.0 or not epoch_times_sec) and last_ckpt_path.exists():
+            try:
+                lc = torch.load(last_ckpt_path, map_location="cpu", weights_only=False)
+                if train_peak_vram_allocated_mb == 0.0:
+                    train_peak_vram_allocated_mb = float(lc.get("train_peak_vram_allocated_mb", 0.0))
+                    train_peak_vram_reserved_mb = float(lc.get("train_peak_vram_reserved_mb", 0.0))
+                if not epoch_times_sec:
+                    epoch_times_sec = list((lc.get("history") or {}).get("epoch_time_sec") or [])
+                if total_train_time_sec == 0.0:
+                    total_train_time_sec = float(lc.get("total_train_time_sec", 0.0))
+                del lc
+            except Exception:
+                pass
+        if total_train_time_sec == 0.0 and epoch_times_sec:
+            total_train_time_sec = float(sum(epoch_times_sec))
+
     unet_rgb_metrics_path = project_root / "experiments" / "unet_r34_rgb_baseline" / "test_metrics_unet_r34_rgb.json"
     unet_rgb_res = None
     if unet_rgb_metrics_path.exists():
@@ -479,15 +586,21 @@ def main():
         zip_filename: str,
         metrics_filename: str,
     ) -> dict:
-        ckpt_data = torch.load(ckpt_path, map_location=device, weights_only=False)
-        model.load_state_dict(ckpt_data["model_state_dict"])
-        model.eval()
+        # Nạp checkpoint lên CPU rồi giải phóng ngay sau load_state_dict để tránh chiếm thêm 1 bản sao trọng số trên GPU
+        ckpt_data = torch.load(ckpt_path, map_location="cpu", weights_only=False)
         ep_num = ckpt_data.get("epoch", -1)
         val_m5 = ckpt_data.get("best_val_miou5", ckpt_data.get("metrics", {}).get("mIoU_5_foreground_classes", 0.0))
         val_bld = ckpt_data.get("best_val_bld_iou", 0.0)
         if not val_bld and "metrics" in ckpt_data and len(ckpt_data["metrics"].get("per_class", [])) > 1:
             val_bld = ckpt_data["metrics"]["per_class"][1]["iou"]
         val_m6 = ckpt_data.get("best_val_miou", ckpt_data.get("metrics", {}).get("mIoU_all_6_classes", 0.0))
+        model.load_state_dict(ckpt_data["model_state_dict"])
+        del ckpt_data
+        model.eval()
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+            torch.cuda.reset_peak_memory_stats(device)
 
         print(
             f"\n[EVAL - {eval_title}] Đã nạp checkpoint {ckpt_path.name} từ Epoch {ep_num} "
@@ -610,18 +723,49 @@ def main():
             del stitch_buffers[tile_id]
             stitched_tiles_count += 1
 
+        eval_peak_vram_allocated_mb = 0.0
+        eval_peak_vram_reserved_mb = 0.0
+        if torch.cuda.is_available():
+            eval_peak_vram_allocated_mb = torch.cuda.max_memory_allocated(device) / (1024 ** 2)
+            eval_peak_vram_reserved_mb = torch.cuda.max_memory_reserved(device) / (1024 ** 2)
+
         gc.collect()
-        print(f"[STITCH - {eval_tag}] Đã ghép cuốn chiếu & nén hoàn chỉnh {stitched_tiles_count} bình đồ Test 6000x6000 tại: {stitch_dir}")
+        print(
+            f"[STITCH - {eval_tag}] Đã ghép cuốn chiếu & nén hoàn chỉnh {stitched_tiles_count} bình đồ Test 6000x6000 tại: {stitch_dir} | "
+            f"Peak VRAM Infer: {eval_peak_vram_allocated_mb:.2f} MB (reserved: {eval_peak_vram_reserved_mb:.2f} MB)"
+        )
 
         test_res = test_tracker.compute()
         test_res["selected_by"] = eval_tag
         test_res["best_epoch"] = ep_num
+        test_res["evaluated_checkpoint"] = ckpt_path.name
+        test_res["evaluated_epoch"] = ep_num
+        avg_ep_sec = total_train_time_sec / len(epoch_times_sec) if epoch_times_sec else 0.0
+        time_to_best_sec = (
+            float(sum(epoch_times_sec[:ep_num]))
+            if (ep_num > 0 and len(epoch_times_sec) >= ep_num)
+            else total_train_time_sec
+        )
+        test_res["efficiency"] = {
+            "gpu_name": gpu_name,
+            "total_params_m": round(total_params, 2),
+            "trainable_params_m": round(trainable_params, 2),
+            "train_peak_vram_allocated_mb": round(train_peak_vram_allocated_mb, 2),
+            "train_peak_vram_reserved_mb": round(train_peak_vram_reserved_mb, 2),
+            "eval_peak_vram_allocated_mb": round(eval_peak_vram_allocated_mb, 2),
+            "eval_peak_vram_reserved_mb": round(eval_peak_vram_reserved_mb, 2),
+            "total_train_time_sec": round(total_train_time_sec, 2),
+            "total_train_time_min": round(total_train_time_sec / 60.0, 2),
+            "total_train_time_hours": round(total_train_time_sec / 3600.0, 4),
+            "avg_epoch_time_sec": round(avg_ep_sec, 2),
+            "time_to_best_epoch_sec": round(time_to_best_sec, 2),
+            "time_to_best_epoch_hours": round(time_to_best_sec / 3600.0, 4),
+        }
         metrics_json_path = target_out_dir / metrics_filename
         with open(metrics_json_path, "w", encoding="utf-8") as f:
             json.dump(test_res, f, indent=2, ensure_ascii=False)
 
         if target_out_dir != out_dir:
-            shutil.copy2(metrics_json_path, out_dir / metrics_filename)
             if curves_path.exists():
                 shutil.copy2(curves_path, target_out_dir / curves_path.name)
 
@@ -638,16 +782,17 @@ def main():
         )
         zip_mb = zip_out_path.stat().st_size / (1024 * 1024)
 
-        print("\n" + "=" * 98)
+        print("\n" + "=" * 110)
         print(f"KẾT QUẢ TEST (14 BÌNH ĐỒ = 2.016 MẢNH) [{eval_title} | Epoch {ep_num}]")
-        print("=" * 98)
+        print("=" * 110)
         print(
-            f"{'ID':<3} | {'Tên lớp (ISPRS)':<20} | {'IoU RGB+DSM':>11} | {'F1 RGB+DSM':>10} | "
+            f"{'ID':<3} | {'Tên lớp (ISPRS)':<20} | {'IoU (%)':>9} | {'BIoU-Viền(%)':>12} | {'F1 (%)':>8} | "
             f"{'ΔIoU vs Mốc MiT-B2':>18} | {'ΔIoU vs UNet-RGB':>16}"
         )
-        print("-" * 98)
+        print("-" * 110)
         for idx, cls_item in enumerate(test_res["per_class"]):
             iou_now = cls_item["iou"]
+            biou_now = cls_item.get("biou", 0.0)
             f1_now = cls_item["f1"]
             d_mit = iou_now - SEGFORMER_RGB_MILESTONE["per_class_iou"][idx]
             d_mit_str = f"{d_mit:+7.2f}%"
@@ -657,22 +802,22 @@ def main():
             else:
                 d_unet_str = "N/A"
             print(
-                f"{cls_item['class_id']:<3} | {cls_item['name']:<20} | {iou_now:>10.2f}% | {f1_now:>9.2f}% | "
+                f"{cls_item['class_id']:<3} | {cls_item['name']:<20} | {iou_now:>8.2f}% | {biou_now:>11.2f}% | {f1_now:>7.2f}% | "
                 f"{d_mit_str:>18} | {d_unet_str:>16}"
             )
-        print("-" * 98)
+        print("-" * 110)
         bld_cls = test_res["per_class"][1]
         print(
-            f"★ Trọng tâm Tòa nhà (Building - ID 1) : IoU = {bld_cls['iou']:.2f}% | F1 = {bld_cls['f1']:.2f}% | "
-            f"Precision = {bld_cls['precision']:.2f}% | Recall = {bld_cls['recall']:.2f}%"
+            f"★ Trọng tâm Tòa nhà (Building - ID 1) : IoU = {bld_cls['iou']:.2f}% | BIoU (Viền 5px) = {bld_cls.get('biou', 0.0):.2f}% | "
+            f"F1 = {bld_cls['f1']:.2f}% | Precision = {bld_cls['precision']:.2f}% | Recall = {bld_cls['recall']:.2f}%"
         )
         print(
             f"Mean IoU (5 lớp chính - chuẩn ISPRS)  : {test_res['mIoU_5_foreground_classes']:.2f}% "
-            f"(Mốc SegFormer RGB: {SEGFORMER_RGB_MILESTONE['mIoU_5_foreground_classes']:.2f}%)"
+            f"| Mean Boundary IoU (5 lớp ISPRS): {test_res.get('mBIoU_5_foreground_classes', 0.0):.2f}%"
         )
         print(
             f"Mean IoU (Tất cả 6 lớp)               : {test_res['mIoU_all_6_classes']:.2f}% "
-            f"(Mốc SegFormer RGB: {SEGFORMER_RGB_MILESTONE['mIoU_all_6_classes']:.2f}%)"
+            f"| Mean Boundary IoU (Tất cả 6 lớp): {test_res.get('mBIoU_all_6_classes', 0.0):.2f}%"
         )
         print(
             f"Mean F1-Score (5 lớp chính ISPRS)     : {test_res['mF1_5_foreground_classes']:.2f}% "
@@ -686,7 +831,21 @@ def main():
             f"Overall Pixel Accuracy (OA)           : {test_res['overall_accuracy']:.2f}% "
             f"(Mốc SegFormer RGB: {SEGFORMER_RGB_MILESTONE['overall_accuracy']:.2f}%)"
         )
-        print("=" * 98)
+        eff = test_res["efficiency"]
+        print(
+            f"Peak VRAM Train (allocated / reserved): {eff['train_peak_vram_allocated_mb']:.2f} MB / "
+            f"{eff['train_peak_vram_reserved_mb']:.2f} MB"
+        )
+        print(
+            f"Peak VRAM Infer (allocated / reserved): {eff['eval_peak_vram_allocated_mb']:.2f} MB / "
+            f"{eff['eval_peak_vram_reserved_mb']:.2f} MB  [GPU: {eff['gpu_name']}]"
+        )
+        print(
+            f"Tổng thời gian Train                  : {eff['total_train_time_sec']:.1f}s "
+            f"({eff['total_train_time_min']:.2f} phút = {eff['total_train_time_hours']:.4f} giờ GPU) | "
+            f"TB: {eff['avg_epoch_time_sec']:.1f}s/ep | Tới Best Ep {ep_num}: {eff['time_to_best_epoch_hours']:.4f}h"
+        )
+        print("=" * 110)
         print(f"- Thư mục kết quả   : {target_out_dir}")
         print(f"- Gói ZIP nén tải về: {zip_out_path} ({zip_mb:.2f} MB)")
         return test_res
