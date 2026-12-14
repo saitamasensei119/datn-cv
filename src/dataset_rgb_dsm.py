@@ -26,6 +26,21 @@ from torch.utils.data import DataLoader, Dataset
 from src.dataset import IMAGENET_MEAN, IMAGENET_STD, POTSDAM_CLASSES, POTSDAM_PALETTE, mask_id_to_rgb
 
 
+def compute_dsm_1ch_rel_height(dsm_np: np.ndarray) -> np.ndarray:
+    """
+    Chuyển đổi mảnh độ cao DSM thô (H, W) kiểu float32 (đơn vị: mét)
+    sang biểu diễn 1 kênh độ cao tương đối cục bộ bất biến địa hình (1, H, W) kiểu float32:
+      - Khử độ lệch cao độ nền địa hình tuyệt đối giữa các bình đồ bằng phân vị P2 cục bộ.
+      - Cắt ngưỡng vật lý [0, 30]m và đưa về thang [-1.0, +2.0] đồng thang đo với RGB ImageNet Z-Score.
+    Dùng cho kiến trúc Early Fusion 4 kênh (SegFormer MiT-B2 RGB + DSM) và làm Kênh 0 của bản 3 kênh.
+    """
+    dsm = np.nan_to_num(dsm_np.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+    p2 = float(np.percentile(dsm, 2.0))
+    rel_height = np.clip(dsm - p2, 0.0, 30.0)
+    ch0_rel = (rel_height / 10.0) - 1.0  # Dải giá trị xấp xỉ [-1.0, +2.0]
+    return ch0_rel[np.newaxis, :, :].astype(np.float32)
+
+
 def compute_dsm_3ch_features(dsm_np: np.ndarray) -> np.ndarray:
     """
     Chuyển đổi mảnh độ cao DSM thô (H, W) kiểu float32 (đơn vị: mét)
@@ -38,9 +53,7 @@ def compute_dsm_3ch_features(dsm_np: np.ndarray) -> np.ndarray:
     dsm = np.nan_to_num(dsm_np.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
 
     # 1. Kênh 0: Độ cao tương đối so với nền mặt đất cục bộ (phân vị 2%)
-    p2 = float(np.percentile(dsm, 2.0))
-    rel_height = np.clip(dsm - p2, 0.0, 30.0)
-    ch0_rel = (rel_height / 10.0) - 1.0  # Dải giá trị xấp xỉ [-1.0, +2.0]
+    ch0_rel = compute_dsm_1ch_rel_height(dsm)[0]
 
     # 2. Kênh 1: Chuẩn hóa Z-Score cục bộ trên mảnh
     mean_d = float(np.mean(dsm))
@@ -77,13 +90,17 @@ class PotsdamRGBDSMDataset(Dataset):
         is_train: bool = True,
         mean: Tuple[float, float, float] = IMAGENET_MEAN,
         std: Tuple[float, float, float] = IMAGENET_STD,
+        dsm_channels: int = 3,
     ):
         super().__init__()
+        if dsm_channels not in (1, 3):
+            raise ValueError(f"dsm_channels chỉ hỗ trợ 1 hoặc 3, nhận được: {dsm_channels}")
         self.root_dir = Path(root_dir)
         self.split = split
         self.is_train = is_train
         self.mean = mean
         self.std = std
+        self.dsm_channels = dsm_channels
 
         self.img_dir = self.root_dir / split / "images"
         self.dsm_dir = self.root_dir / split / "dsm"
@@ -191,9 +208,12 @@ class PotsdamRGBDSMDataset(Dataset):
         img_tensor = TF.to_tensor(rgb_pil)
         img_tensor = TF.normalize(img_tensor, mean=self.mean, std=self.std)
 
-        # Tính biểu diễn hình học 3 kênh bất biến địa hình cho nhánh DSM
-        dsm_3ch = compute_dsm_3ch_features(dsm_np)
-        dsm_tensor = torch.from_numpy(dsm_3ch)
+        # Tính biểu diễn hình học bất biến địa hình cho nhánh DSM (1 kênh cho Early Fusion hoặc 3 kênh cho Dual-Encoder)
+        if self.dsm_channels == 1:
+            dsm_feat = compute_dsm_1ch_rel_height(dsm_np)
+        else:
+            dsm_feat = compute_dsm_3ch_features(dsm_np)
+        dsm_tensor = torch.from_numpy(dsm_feat)
 
         # Mặt nạ nhãn int64 (H, W)
         msk_tensor = torch.from_numpy(msk_np.astype(np.int64))
@@ -210,11 +230,12 @@ def build_rgb_dsm_dataloaders(
     data_root: str | Path,
     batch_size: int = 8,
     num_workers: int = 4,
+    dsm_channels: int = 3,
 ) -> Tuple[DataLoader, DataLoader, DataLoader]:
-    """Khởi tạo bộ 3 DataLoader đa phương thức (Train: 1.152, Val: 288, Test: 288)."""
-    train_ds = PotsdamRGBDSMDataset(data_root, split="train", is_train=True)
-    val_ds = PotsdamRGBDSMDataset(data_root, split="val", is_train=False)
-    test_ds = PotsdamRGBDSMDataset(data_root, split="test", is_train=False)
+    """Khởi tạo bộ 3 DataLoader đa phương thức RGB + DSM (hỗ trợ dsm_channels=1 hoặc 3)."""
+    train_ds = PotsdamRGBDSMDataset(data_root, split="train", is_train=True, dsm_channels=dsm_channels)
+    val_ds = PotsdamRGBDSMDataset(data_root, split="val", is_train=False, dsm_channels=dsm_channels)
+    test_ds = PotsdamRGBDSMDataset(data_root, split="test", is_train=False, dsm_channels=dsm_channels)
 
     train_loader = DataLoader(
         train_ds,

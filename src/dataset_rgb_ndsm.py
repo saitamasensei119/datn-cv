@@ -32,6 +32,29 @@ NDSM_LINEAR_SCALE_M = 11.67
 _LOG1P_MAX_H = math.log1p(NDSM_MAX_HEIGHT_M)
 
 
+def compute_ndsm_1ch_height(ndsm_np: np.ndarray, mode: str = "linear") -> np.ndarray:
+    """
+    Chuyển đổi mảnh chiều cao vật thể nDSM (H, W) kiểu float32 (đơn vị: mét)
+    sang biểu diễn 1 kênh chiều cao vật lý toàn cục (1, H, W) kiểu float32
+    phục vụ kiến trúc Early Fusion 4 kênh (SegFormer MiT-B2 RGB + nDSM):
+      - mode='linear' (mặc định): clip(max(H, 0), 0, 35) / 11.67 - 1.0 in [-1.0, +2.0]
+        (trùng Kênh 0 của bản 3 kênh, đồng thang đo với DSM D_rel và RGB ImageNet Z-Score).
+      - mode='log'              : ln(1 + clip(max(H, 0), 0, 35)) / ln(36) * 2 - 1 in [-1.0, +1.0]
+        (trùng Kênh 1 của bản 3 kênh, phóng đại độ nhạy dải chiều cao thấp 0..3 m).
+    """
+    if mode not in ("linear", "log"):
+        raise ValueError(f"ndsm_1ch_mode chỉ hỗ trợ 'linear' hoặc 'log', nhận được: {mode}")
+
+    h = np.nan_to_num(ndsm_np.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+    h_clip = np.clip(np.maximum(h, 0.0), 0.0, NDSM_MAX_HEIGHT_M)
+
+    if mode == "linear":
+        ch = (h_clip / NDSM_LINEAR_SCALE_M) - 1.0
+    else:
+        ch = (np.log1p(h_clip) / _LOG1P_MAX_H) * 2.0 - 1.0
+    return ch[np.newaxis, :, :].astype(np.float32)
+
+
 def compute_ndsm_3ch_features(ndsm_np: np.ndarray) -> np.ndarray:
     """
     Chuyển đổi mảnh chiều cao vật thể nDSM (H, W) kiểu float32 (đơn vị: mét)
@@ -44,13 +67,12 @@ def compute_ndsm_3ch_features(ndsm_np: np.ndarray) -> np.ndarray:
     """
     h = np.nan_to_num(ndsm_np.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
     h_nonneg = np.maximum(h, 0.0)
-    h_clip = np.clip(h_nonneg, 0.0, NDSM_MAX_HEIGHT_M)
 
     # 1. Kênh 0: Chiều cao vật lý tuyến tính H_lin in [-1.0, +2.0]
-    ch0_lin = (h_clip / NDSM_LINEAR_SCALE_M) - 1.0
+    ch0_lin = compute_ndsm_1ch_height(h_nonneg, mode="linear")[0]
 
     # 2. Kênh 1: Chiều cao nén Logarit H_log in [-1.0, +1.0]
-    ch1_log = (np.log1p(h_clip) / _LOG1P_MAX_H) * 2.0 - 1.0
+    ch1_log = compute_ndsm_1ch_height(h_nonneg, mode="log")[0]
 
     # 3. Kênh 2: Độ lớn Gradient bước nhảy chiều cao ||∇H||_2 in [-0.5, +2.5]
     dy, dx = np.gradient(h_nonneg)
@@ -82,13 +104,21 @@ class PotsdamRGBNDSMDataset(Dataset):
         is_train: bool = True,
         mean: Tuple[float, float, float] = IMAGENET_MEAN,
         std: Tuple[float, float, float] = IMAGENET_STD,
+        ndsm_channels: int = 3,
+        ndsm_1ch_mode: str = "linear",
     ):
         super().__init__()
+        if ndsm_channels not in (1, 3):
+            raise ValueError(f"ndsm_channels chỉ hỗ trợ 1 hoặc 3, nhận được: {ndsm_channels}")
+        if ndsm_1ch_mode not in ("linear", "log"):
+            raise ValueError(f"ndsm_1ch_mode chỉ hỗ trợ 'linear' hoặc 'log', nhận được: {ndsm_1ch_mode}")
         self.root_dir = Path(root_dir)
         self.split = split
         self.is_train = is_train
         self.mean = mean
         self.std = std
+        self.ndsm_channels = ndsm_channels
+        self.ndsm_1ch_mode = ndsm_1ch_mode
 
         self.img_dir = self.root_dir / split / "images"
         self.ndsm_dir = self.root_dir / split / "ndsm"
@@ -196,9 +226,12 @@ class PotsdamRGBNDSMDataset(Dataset):
         img_tensor = TF.to_tensor(rgb_pil)
         img_tensor = TF.normalize(img_tensor, mean=self.mean, std=self.std)
 
-        # Trích xuất 3 kênh chiều cao vật lý đa thang đo cho nhánh nDSM
-        ndsm_3ch = compute_ndsm_3ch_features(ndsm_np)
-        ndsm_tensor = torch.from_numpy(ndsm_3ch)
+        # Trích xuất đặc trưng chiều cao vật lý cho nhánh nDSM (1 kênh cho Early Fusion hoặc 3 kênh cho Dual-Encoder)
+        if self.ndsm_channels == 1:
+            ndsm_feat = compute_ndsm_1ch_height(ndsm_np, mode=self.ndsm_1ch_mode)
+        else:
+            ndsm_feat = compute_ndsm_3ch_features(ndsm_np)
+        ndsm_tensor = torch.from_numpy(ndsm_feat)
 
         # Mặt nạ nhãn int64 (H, W)
         msk_tensor = torch.from_numpy(msk_np.astype(np.int64))
@@ -215,11 +248,31 @@ def build_rgb_ndsm_dataloaders(
     data_root: str | Path,
     batch_size: int = 8,
     num_workers: int = 4,
+    ndsm_channels: int = 3,
+    ndsm_1ch_mode: str = "linear",
 ) -> Tuple[DataLoader, DataLoader, DataLoader]:
     """Khởi tạo bộ 3 DataLoader đa phương thức RGB + nDSM (2.592 Train / 864 Val / 2.016 Test)."""
-    train_ds = PotsdamRGBNDSMDataset(data_root, split="train", is_train=True)
-    val_ds = PotsdamRGBNDSMDataset(data_root, split="val", is_train=False)
-    test_ds = PotsdamRGBNDSMDataset(data_root, split="test", is_train=False)
+    train_ds = PotsdamRGBNDSMDataset(
+        data_root,
+        split="train",
+        is_train=True,
+        ndsm_channels=ndsm_channels,
+        ndsm_1ch_mode=ndsm_1ch_mode,
+    )
+    val_ds = PotsdamRGBNDSMDataset(
+        data_root,
+        split="val",
+        is_train=False,
+        ndsm_channels=ndsm_channels,
+        ndsm_1ch_mode=ndsm_1ch_mode,
+    )
+    test_ds = PotsdamRGBNDSMDataset(
+        data_root,
+        split="test",
+        is_train=False,
+        ndsm_channels=ndsm_channels,
+        ndsm_1ch_mode=ndsm_1ch_mode,
+    )
 
     train_loader = DataLoader(
         train_ds,

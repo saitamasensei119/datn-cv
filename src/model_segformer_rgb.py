@@ -30,10 +30,13 @@ class SegFormerRGBBaseline(nn.Module):
         pretrained_model_name: str = "nvidia/mit-b2",
         num_classes: int = 6,
         ignore_index: int = 255,
+        pretrained: bool = True,
     ):
         super().__init__()
         self.num_classes = num_classes
         self.ignore_index = ignore_index
+        self.pretrained_model_name = pretrained_model_name
+        self.pretrained = pretrained
 
         id2label = {
             0: "Impervious surfaces",
@@ -45,16 +48,23 @@ class SegFormerRGBBaseline(nn.Module):
         }
         label2id = {v: k for k, v in id2label.items()}
 
-        try:
-            self.model = SegformerForSemanticSegmentation.from_pretrained(
-                pretrained_model_name,
-                num_labels=num_classes,
-                id2label=id2label,
-                label2id=label2id,
-                ignore_mismatched_sizes=True,
-            )
-        except Exception:
-            # Phòng hờ khi kiểm thử offline không có mạng: khởi tạo từ cấu hình chuẩn MiT-B2
+        if pretrained:
+            try:
+                self.model = SegformerForSemanticSegmentation.from_pretrained(
+                    pretrained_model_name,
+                    num_labels=num_classes,
+                    id2label=id2label,
+                    label2id=label2id,
+                    ignore_mismatched_sizes=True,
+                )
+            except Exception as exc:
+                raise RuntimeError(
+                    f"Không thể tải trọng số pretrained SegFormer MiT-B2 từ '{pretrained_model_name}'. "
+                    f"Kiểm tra kết nối mạng/Hugging Face cache trên Server hoặc truyền đường dẫn thư mục cục bộ "
+                    f"qua --pretrained_model_name. Lỗi gốc: {exc}"
+                ) from exc
+        else:
+            # Khởi tạo từ cấu hình chuẩn MiT-B2 (dùng cho kiểm thử nhanh offline / đo độ phức tạp)
             config = SegformerConfig(
                 num_channels=3,
                 num_encoder_blocks=4,
@@ -67,8 +77,35 @@ class SegFormerRGBBaseline(nn.Module):
                 mlp_ratios=[4, 4, 4, 4],
                 decoder_hidden_size=768,
                 num_labels=num_classes,
+                id2label=id2label,
+                label2id=label2id,
             )
             self.model = SegformerForSemanticSegmentation(config)
+
+    def get_param_groups(
+        self,
+        backbone_lr: float = 6e-5,
+        decoder_lr: float = 6e-4,
+    ) -> list[dict]:
+        """
+        Tách nhóm tham số cho Differential Learning Rate:
+        - Encoder (MiT-B2 / self.model.segformer): backbone_lr (mặc định 6e-5)
+        - All-MLP Decode Head (self.model.decode_head): decoder_lr (mặc định 6e-4)
+        """
+        backbone_params = [p for p in self.model.segformer.parameters() if p.requires_grad]
+        decoder_params = [p for p in self.model.decode_head.parameters() if p.requires_grad]
+        all_trainable = [p for p in self.parameters() if p.requires_grad]
+
+        if len(backbone_params) + len(decoder_params) != len(all_trainable):
+            raise RuntimeError(
+                f"Phân nhóm tham số không khớp: backbone ({len(backbone_params)}) + "
+                f"decoder ({len(decoder_params)}) != trainable ({len(all_trainable)})"
+            )
+
+        return [
+            {"params": backbone_params, "lr": backbone_lr},
+            {"params": decoder_params, "lr": decoder_lr},
+        ]
 
     def forward(
         self,
