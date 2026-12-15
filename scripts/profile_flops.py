@@ -3,6 +3,8 @@ Script đo độ phức tạp tính toán (Params, GFLOPs, GMACs) và tốc đ�
 cho các kiến trúc phân đoạn ngữ nghĩa trong đồ án ISPRS Potsdam (512x512):
   1. U-Net ResNet-34 Baseline (Chỉ RGB)
   2. Dual-Encoder U-Net ResNet-34 (Đa phương thức RGB + DSM / RGB + nDSM)
+  3. ConvNeXt V2-Tiny + UPerNet (Chỉ RGB - 3 kênh)
+  4. ConvNeXt V2-Tiny + UPerNet Early Fusion (RGB + DSM / RGB + nDSM - 4 kênh)
 
 Sử dụng torch.utils.flop_counter.FlopCounterMode tích hợp sẵn trong PyTorch 2.1+
 (không cần cài đặt thêm thư viện ngoài như thop/fvcore).
@@ -10,6 +12,9 @@ Sử dụng torch.utils.flop_counter.FlopCounterMode tích hợp sẵn trong PyT
 Ví dụ sử dụng:
   # Đo Params, GFLOPs, GMACs trên CPU (mặc định 512x512)
   python scripts/profile_flops.py
+
+  # Chỉ đo 2 cấu hình ConvNeXt V2-Tiny + UPerNet
+  python scripts/profile_flops.py --model convnextv2
 
   # In thêm bảng chi tiết FLOPs theo từng tầng/module
   python scripts/profile_flops.py --breakdown
@@ -31,6 +36,7 @@ _PROJECT_ROOT = str(Path(__file__).resolve().parent.parent)
 if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
+from src.model_convnextv2_seg import ConvNeXtV2TinyUPerNet
 from src.model_unet_resnet34_rgb import UNetResNet34RGBBaseline
 from src.model_unet_resnet34_rgb_dsm import DualUNetResNet34RGBDSM
 
@@ -124,16 +130,27 @@ def resolve_device(device_arg: str) -> torch.device:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Đo Params, GFLOPs, GMACs và Latency/FPS cho U-Net ResNet-34 (RGB & RGB+DSM/nDSM)"
+        description="Đo Params, GFLOPs, GMACs và Latency/FPS cho U-Net ResNet-34 & ConvNeXt V2-Tiny UPerNet"
     )
     parser.add_argument("--img_size", type=int, default=512, help="Kích thước ảnh đầu vào H=W (mặc định: 512)")
     parser.add_argument("--num_classes", type=int, default=6, help="Số lớp phân đoạn (mặc định: 6)")
     parser.add_argument(
         "--model",
         type=str,
-        choices=["all", "rgb", "dual"],
+        choices=["all", "rgb", "dual", "convnextv2", "convnextv2_rgb", "convnextv2_early4ch"],
         default="all",
-        help="Chọn mô hình cần đo: all | rgb | dual (mặc định: all)",
+        help="Chọn mô hình cần đo (mặc định: all)",
+    )
+    parser.add_argument(
+        "--decoder_hidden_size",
+        type=int,
+        default=256,
+        help="Số kênh ẩn UPerNet cho ConvNeXt V2-Tiny (mặc định: 256)",
+    )
+    parser.add_argument(
+        "--no_aux_head",
+        action="store_true",
+        help="Tắt Auxiliary Head khi khởi tạo ConvNeXt V2-Tiny UPerNet",
     )
     parser.add_argument(
         "--breakdown",
@@ -164,7 +181,7 @@ def main():
                 "unet_r34_rgb",
                 "U-Net ResNet-34 (Chỉ RGB)",
                 lambda: UNetResNet34RGBBaseline(num_classes=args.num_classes, in_channels=3, pretrained=False),
-                1,
+                (3,),
             )
         )
     if args.model in ("all", "dual"):
@@ -178,14 +195,44 @@ def main():
                     dsm_in_channels=3,
                     pretrained=False,
                 ),
-                2,
+                (3, 3),
+            )
+        )
+    if args.model in ("all", "convnextv2", "convnextv2_rgb"):
+        specs.append(
+            (
+                "convnextv2_tiny_upernet_rgb",
+                f"ConvNeXtV2-Tiny UPerNet-{args.decoder_hidden_size} (RGB)",
+                lambda: ConvNeXtV2TinyUPerNet(
+                    in_channels=3,
+                    num_classes=args.num_classes,
+                    pretrained=False,
+                    decoder_hidden_size=args.decoder_hidden_size,
+                    use_auxiliary_head=not args.no_aux_head,
+                ),
+                (3,),
+            )
+        )
+    if args.model in ("all", "convnextv2", "convnextv2_early4ch"):
+        specs.append(
+            (
+                "convnextv2_tiny_upernet_early4ch",
+                f"ConvNeXtV2-Tiny UPerNet-{args.decoder_hidden_size} (4ch)",
+                lambda: ConvNeXtV2TinyUPerNet(
+                    in_channels=4,
+                    num_classes=args.num_classes,
+                    pretrained=False,
+                    decoder_hidden_size=args.decoder_hidden_size,
+                    use_auxiliary_head=not args.no_aux_head,
+                ),
+                (3, 1),
             )
         )
 
-    print("=" * 96)
+    print("=" * 98)
     print(f"ĐO ĐỘ PHỨC TẠP MÔ HÌNH PHÂN ĐOẠN ISPRS POTSDAM | Input: {h}x{w} | Device: {device_name}")
     print("Quy ước: GFLOPs (PyTorch FlopCounterMode, 1 MAC = 2 FLOPs) | GMACs = GFLOPs / 2 (chuẩn thop/fvcore)")
-    print("=" * 96)
+    print("=" * 98)
 
     results = {
         "input_resolution": [h, w],
@@ -196,12 +243,12 @@ def main():
         "models": [],
     }
 
-    for key, label, builder, num_inputs in specs:
+    for key, label, builder, input_channels in specs:
         model = builder()
         total_m, trainable_m = count_params_m(model)
 
         # Luôn đo FLOPs với batch_size = 1 trên CPU để số liệu chuẩn xác, độc lập phần cứng
-        dummy_flops_inputs = tuple(torch.randn(1, 3, h, w) for _ in range(num_inputs))
+        dummy_flops_inputs = tuple(torch.randn(1, c, h, w) for c in input_channels)
         if args.breakdown:
             print(f"\n--- Chi tiết FLOPs từng module: {label} ---")
         gflops, gmacs = measure_flops(model, dummy_flops_inputs, display_breakdown=args.breakdown)
@@ -209,8 +256,8 @@ def main():
         entry = {
             "key": key,
             "name": label,
-            "num_input_branches": num_inputs,
-            "input_shapes_bs1": [[1, 3, h, w] for _ in range(num_inputs)],
+            "num_input_branches": len(input_channels),
+            "input_shapes_bs1": [[1, c, h, w] for c in input_channels],
             "total_params_m": round(total_m, 2),
             "trainable_params_m": round(trainable_m, 2),
             "gflops_bs1": round(gflops, 2),
@@ -219,7 +266,9 @@ def main():
 
         if args.benchmark:
             model = model.to(device)
-            bench_inputs = tuple(torch.randn(args.batch_size, 3, h, w, device=device) for _ in range(num_inputs))
+            bench_inputs = tuple(
+                torch.randn(args.batch_size, c, h, w, device=device) for c in input_channels
+            )
             entry["benchmark"] = benchmark_latency(
                 model=model,
                 inputs=bench_inputs,
@@ -235,26 +284,26 @@ def main():
     print()
     if args.benchmark:
         print(
-            f"{'Mô hình':<38} | {'Params(M)':>9} | {'GFLOPs':>8} | {'GMACs':>8} | "
+            f"{'Mô hình':<42} | {'Params(M)':>9} | {'GFLOPs':>8} | {'GMACs':>8} | "
             f"{'ms/ảnh':>8} | {'FPS':>7} | {'VRAM(MB)':>8}"
         )
-        print("-" * 104)
+        print("-" * 108)
         for m in results["models"]:
             b = m["benchmark"]
             print(
-                f"{m['name']:<38} | {m['total_params_m']:>9.2f} | {m['gflops_bs1']:>8.2f} | "
+                f"{m['name']:<42} | {m['total_params_m']:>9.2f} | {m['gflops_bs1']:>8.2f} | "
                 f"{m['gmacs_bs1']:>8.2f} | {b['latency_ms_per_image']:>8.2f} | "
                 f"{b['throughput_fps']:>7.2f} | {b['peak_vram_allocated_mb']:>8.1f}"
             )
     else:
-        print(f"{'Mô hình':<38} | {'Params (M)':>10} | {'GFLOPs (BS=1)':>13} | {'GMACs (BS=1)':>12}")
-        print("-" * 82)
+        print(f"{'Mô hình':<42} | {'Params (M)':>10} | {'GFLOPs (BS=1)':>13} | {'GMACs (BS=1)':>12}")
+        print("-" * 86)
         for m in results["models"]:
             print(
-                f"{m['name']:<38} | {m['total_params_m']:>10.2f} | "
+                f"{m['name']:<42} | {m['total_params_m']:>10.2f} | "
                 f"{m['gflops_bs1']:>13.2f} | {m['gmacs_bs1']:>12.2f}"
             )
-    print("=" * 96)
+    print("=" * 98)
 
     if args.save_json:
         out_path = Path(args.save_json)
