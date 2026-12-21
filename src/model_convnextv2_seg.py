@@ -290,28 +290,119 @@ class ConvNeXtV2TinyUPerNet(nn.Module):
         self,
         backbone_lr: float = 6e-5,
         decoder_lr: float = 6e-4,
+        weight_decay: float = 0.01,
+        layer_decay: float = 1.0,
+        exclude_norm_bias_wd: Optional[bool] = None,
     ) -> list[dict]:
         """
-        Tách nhóm tham số cho Differential Learning Rate:
-        - Encoder ConvNeXt V2-Tiny (self.model.backbone): backbone_lr (mặc định 6e-5)
-        - UPerNet Decode Head + Auxiliary Head          : decoder_lr  (mặc định 6e-4)
-        """
-        backbone_params = [p for p in self.model.backbone.parameters() if p.requires_grad]
-        decoder_params = [p for p in self.model.decode_head.parameters() if p.requires_grad]
-        if self.model.auxiliary_head is not None:
-            decoder_params.extend(p for p in self.model.auxiliary_head.parameters() if p.requires_grad)
+        Tách nhóm tham số cho Differential Learning Rate + tùy chọn Layer-wise LR Decay (LLRD)
+        chuẩn bài báo ConvNeXt V2-Tiny (depths=[3, 3, 9, 3], 6 mức tầng + stem = 7 mức layer_id 0..6):
+          - layer_id = 0: backbone.embeddings (stem Conv2d 4x4 + layernorm)
+          - layer_id = 1: encoder.stages.0 (3 blocks) + hidden_states_norms.stage1
+          - layer_id = 2: encoder.stages.1 (downsampling + 3 blocks) + hidden_states_norms.stage2
+          - layer_id = 3: encoder.stages.2 (downsampling + blocks 0..2)
+          - layer_id = 4: encoder.stages.2 (blocks 3..5)
+          - layer_id = 5: encoder.stages.2 (blocks 6..8) + hidden_states_norms.stage3
+          - layer_id = 6: encoder.stages.3 (downsampling + 3 blocks) + hidden_states_norms.stage4
+          - Decoder     : decode_head + auxiliary_head -> decoder_lr
 
-        all_trainable = [p for p in self.parameters() if p.requires_grad]
-        if len(backbone_params) + len(decoder_params) != len(all_trainable):
+        Khi layer_decay == 1.0 (mặc định):
+          - Tương thích ngược 100% với chế độ Fixed-Recipe (toàn bộ backbone dùng backbone_lr).
+        Khi 0 < layer_decay < 1.0 (ví dụ 0.9 chuẩn ConvNeXt V2 FCMAE):
+          - Áp dụng lr(layer_id) = backbone_lr * (layer_decay ** (6 - layer_id)).
+          - Tự động tách weight_decay = 0.0 cho toàn bộ bias, tham số 1D, LayerNorm, BatchNorm và GRN (weight/bias).
+        """
+        if not (0.0 < layer_decay <= 1.0):
+            raise ValueError(f"layer_decay phải nằm trong (0.0, 1.0], nhận được: {layer_decay}")
+
+        if exclude_norm_bias_wd is None:
+            exclude_norm_bias_wd = layer_decay < 1.0
+
+        def _is_no_decay(param_name: str, param: torch.Tensor) -> bool:
+            if not exclude_norm_bias_wd:
+                return False
+            lname = param_name.lower()
+            if param.ndim <= 1 or lname.endswith(".bias"):
+                return True
+            if ".grn." in lname or "layernorm" in lname or "layer_norm" in lname or "batch_norm" in lname:
+                return True
+            if "hidden_states_norms." in lname or ".bn." in lname:
+                return True
+            return False
+
+        def _get_backbone_layer_id(sub_name: str) -> int:
+            # sub_name là tên tương đối bên trong self.model.backbone
+            if sub_name.startswith("embeddings."):
+                return 0
+            if sub_name.startswith("hidden_states_norms."):
+                if "stage1" in sub_name:
+                    return 1
+                if "stage2" in sub_name:
+                    return 2
+                if "stage3" in sub_name:
+                    return 5
+                return 6
+            if sub_name.startswith("encoder.stages."):
+                parts = sub_name.split(".")
+                stage_idx = int(parts[2])
+                if stage_idx == 0:
+                    return 1
+                if stage_idx == 1:
+                    return 2
+                if stage_idx == 2:
+                    if len(parts) > 4 and parts[3] == "layers":
+                        block_idx = int(parts[4])
+                        return 3 + min(block_idx // 3, 2)  # 0..2 -> 3, 3..5 -> 4, 6..8 -> 5
+                    return 3  # downsampling_layer của stage 2
+                return 6  # stage 3 (downsampling_layer + layers 0..2)
+            return 6
+
+        max_layer_id = 6
+        grouped: dict[tuple[str, int, str], dict] = {}
+        assigned_count = 0
+
+        for name, param in self.named_parameters():
+            if not param.requires_grad:
+                continue
+            assigned_count += 1
+            no_decay = _is_no_decay(name, param)
+            wd = 0.0 if no_decay else float(weight_decay)
+            wd_tag = "no_decay" if no_decay else "decay"
+
+            if name.startswith("model.backbone."):
+                sub_name = name[len("model.backbone.") :]
+                lid = _get_backbone_layer_id(sub_name) if layer_decay < 1.0 else max_layer_id
+                lr_val = backbone_lr * (layer_decay ** (max_layer_id - lid))
+                key = ("backbone", lid, wd_tag)
+            elif name.startswith("model.decode_head.") or name.startswith("model.auxiliary_head."):
+                lid = max_layer_id + 1
+                lr_val = decoder_lr
+                key = ("decoder", lid, wd_tag)
+            else:
+                raise RuntimeError(f"Tham số không thuộc backbone hoặc decoder: {name}")
+
+            if key not in grouped:
+                grouped[key] = {
+                    "params": [],
+                    "lr": lr_val,
+                    "weight_decay": wd,
+                    "group_name": f"{key[0]}_L{lid}_{wd_tag}",
+                }
+            grouped[key]["params"].append(param)
+
+        all_trainable = sum(1 for p in self.parameters() if p.requires_grad)
+        if assigned_count != all_trainable:
             raise RuntimeError(
-                f"Phân nhóm tham số không khớp: backbone ({len(backbone_params)}) + "
-                f"decoder ({len(decoder_params)}) != trainable ({len(all_trainable)})"
+                f"Phân nhóm tham số không khớp: assigned ({assigned_count}) != trainable ({all_trainable})"
             )
 
-        return [
-            {"params": backbone_params, "lr": backbone_lr},
-            {"params": decoder_params, "lr": decoder_lr},
-        ]
+        # Sắp xếp backbone từ tầng cao nhất (lid=6 -> lr=backbone_lr) xuống tầng stem (lid=0), rồi tới decoder
+        # để optimizer.param_groups[0]['lr'] luôn hiển thị backbone_lr đỉnh trong thanh tiến trình tqdm.
+        ordered_keys = sorted(
+            grouped.keys(),
+            key=lambda k: (0 if k[0] == "backbone" else 1, -k[1], 0 if k[2] == "decay" else 1),
+        )
+        return [grouped[k] for k in ordered_keys]
 
     def forward(
         self,

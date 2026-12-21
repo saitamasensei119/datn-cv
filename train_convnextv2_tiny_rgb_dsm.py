@@ -271,6 +271,12 @@ def main():
     parser.add_argument("--decoder_lr", type=float, default=6e-4)
     parser.add_argument("--weight_decay", type=float, default=0.01)
     parser.add_argument(
+        "--layer_decay",
+        type=float,
+        default=1.0,
+        help="Hệ số Layer-wise LR Decay cho backbone ConvNeXt V2-Tiny (1.0=tắt; 0.9=chuẩn bài báo FCMAE, tự tách no_wd cho bias/norm/GRN)",
+    )
+    parser.add_argument(
         "--max_grad_norm",
         type=float,
         default=1.0,
@@ -333,7 +339,7 @@ def main():
     print(
         f"- Cấu hình huấn luyện : epochs={args.epochs} | BS={args.batch_size} x {args.grad_accum_steps} "
         f"(Eff BS={args.batch_size * args.grad_accum_steps}) | LR={args.backbone_lr}/{args.decoder_lr} | "
-        f"clip={args.max_grad_norm}"
+        f"wd={args.weight_decay} | layer_decay={args.layer_decay} | clip={args.max_grad_norm}"
     )
     print("=" * 98)
 
@@ -413,9 +419,10 @@ def main():
 
     curves_path = out_dir / "training_curves_convnextv2_tiny_rgb_dsm.png"
     history_json_path = out_dir / "training_history.json"
+    llrd_tag = f", llrd={args.layer_decay}" if args.layer_decay < 1.0 else ""
     model_desc = (
         f"ConvNeXtV2TinyUPerNet ({args.pretrained_model_name}, 4ch RGB+DSM, dsm_init={args.dsm_init}, "
-        f"hs={args.decoder_hidden_size}, aux={use_aux})"
+        f"hs={args.decoder_hidden_size}, aux={use_aux}{llrd_tag})"
     )
 
     train_peak_vram_allocated_mb = 0.0
@@ -428,7 +435,17 @@ def main():
         param_groups = model.get_param_groups(
             backbone_lr=args.backbone_lr,
             decoder_lr=args.decoder_lr,
+            weight_decay=args.weight_decay,
+            layer_decay=args.layer_decay,
         )
+        if args.layer_decay < 1.0:
+            bb_lrs = sorted({g["lr"] for g in param_groups if g["group_name"].startswith("backbone_")})
+            no_wd_cnt = sum(len(g["params"]) for g in param_groups if g["weight_decay"] == 0.0)
+            print(
+                f"[OPT] ConvNeXt V2 LLRD (decay={args.layer_decay}): {len(param_groups)} nhóm | "
+                f"Backbone LR: {bb_lrs[0]:.2e} -> {bb_lrs[-1]:.2e} | Decoder LR: {args.decoder_lr:.2e} | "
+                f"wd={args.weight_decay} ({no_wd_cnt} tensors bias/norm/GRN đặt wd=0.0)"
+            )
         optimizer = torch.optim.AdamW(
             param_groups,
             betas=(0.9, 0.999),

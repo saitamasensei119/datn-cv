@@ -110,3 +110,15 @@ python train_convnextv2_tiny_rgb_ndsm.py \
 ```
 
 *(Với Predicted nDSM từ `DSM2DTM`, truyền thêm `--data_root data/potsdam_512_pred_ndsm --ndsm_dir <thư_mục_pred_ndsm> --output_dir experiments/convnextv2_tiny_upernet_rgb_pred_ndsm_ep100`. Để chạy chỉ đánh giá Test từ checkpoint đã có, truyền `--eval_only`.)*
+
+### 5.3. Tùy chọn cấu hình chuẩn bài báo ConvNeXt V2 FCMAE (Layer-wise LR Decay `0.9` + `wd=0.05`)
+Truyền thêm `--backbone_lr 1e-4 --weight_decay 0.05 --layer_decay 0.9` (tự động chia 7 mức tầng `L0..L6` từ `5.31e-5` ở stem lên `1.00e-4` ở stage 4 và đặt `wd=0.0` cho `bias / LayerNorm / BatchNorm / GRN`):
+```bash
+# Thử nghiệm nhanh nhánh RGB trước (~2h)
+python train_convnextv2_tiny_rgb.py \
+  --config configs/potsdam_38tiles_split.json \
+  --data_root data/potsdam_512 \
+  --output_dir experiments/convnextv2_tiny_upernet_rgb_llrd_ep100 \
+  --backbone_lr 1e-4 --decoder_lr 6e-4 --weight_decay 0.05 --layer_decay 0.9 \
+  --epochs 100 --batch_size 8 --grad_accum_steps 2 --num_workers 4
+```
