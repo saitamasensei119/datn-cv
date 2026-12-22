@@ -1,0 +1,82 @@
+=== 1. Split counts & sample IDs ===
+ 1231 /home/work2/datct/datasets/flair_hub_subset/test_ids.txt
+ 2196 /home/work2/datct/datasets/flair_hub_subset/train_ids.txt
+  596 /home/work2/datct/datasets/flair_hub_subset/val_ids.txt
+ 4023 total
+D004-2021_AA-S1-32_1-13
+D004-2021_AA-S1-32_1-3
+D004-2021_AA-S1-32_2-3
+
+=== 2. So file .tif moi thu muc (Domain x Modality) ===
+D004-2021_AERIAL_LABEL-COSIA     :    683 tifs
+D004-2021_AERIAL_RGBI            :    683 tifs
+D004-2021_DEM_ELEV               :    683 tifs
+D006-2020_AERIAL_LABEL-COSIA     :    857 tifs
+D006-2020_AERIAL_RGBI            :    857 tifs
+D006-2020_DEM_ELEV               :    857 tifs
+D012-2019_AERIAL_LABEL-COSIA     :    501 tifs
+D012-2019_AERIAL_RGBI            :    501 tifs
+D012-2019_DEM_ELEV               :    501 tifs
+D020-2019_AERIAL_LABEL-COSIA     :    809 tifs
+D020-2019_AERIAL_RGBI            :    809 tifs
+D020-2019_DEM_ELEV               :    809 tifs
+D063-2019_AERIAL_LABEL-COSIA     :    443 tifs
+D063-2019_AERIAL_RGBI            :    443 tifs
+D063-2019_DEM_ELEV               :    443 tifs
+D083-2020_AERIAL_LABEL-COSIA     :    730 tifs
+D083-2020_AERIAL_RGBI            :    730 tifs
+D083-2020_DEM_ELEV               :    730 tifs
+
+=== 3. Mau duong dan thuc te (3 file/modality) ===
+--- AERIAL_RGBI ---
+/home/work2/datct/datasets/flair_hub_subset/D006-2020_AERIAL_RGBI/UA-S2-4/D006-2020_AERIAL_RGBI_UA-S2-4_5-10.tif
+/home/work2/datct/datasets/flair_hub_subset/D006-2020_AERIAL_RGBI/UA-S2-4/D006-2020_AERIAL_RGBI_UA-S2-4_1-10.tif
+/home/work2/datct/datasets/flair_hub_subset/D006-2020_AERIAL_RGBI/UA-S2-4/D006-2020_AERIAL_RGBI_UA-S2-4_3-7.tif
+--- DEM_ELEV ---
+/home/work2/datct/datasets/flair_hub_subset/D004-2021_DEM_ELEV/AU-S1-2/D004-2021_DEM_ELEV_AU-S1-2_7-2.tif
+/home/work2/datct/datasets/flair_hub_subset/D004-2021_DEM_ELEV/AU-S1-2/D004-2021_DEM_ELEV_AU-S1-2_1-4.tif
+/home/work2/datct/datasets/flair_hub_subset/D004-2021_DEM_ELEV/AU-S1-2/D004-2021_DEM_ELEV_AU-S1-2_8-8.tif
+--- AERIAL_LABEL-COSIA ---
+/home/work2/datct/datasets/flair_hub_subset/D006-2020_AERIAL_LABEL-COSIA/UA-S2-4/D006-2020_AERIAL_LABEL-COSIA_UA-S2-4_3-7.tif
+/home/work2/datct/datasets/flair_hub_subset/D006-2020_AERIAL_LABEL-COSIA/UA-S2-4/D006-2020_AERIAL_LABEL-COSIA_UA-S2-4_1-10.tif
+/home/work2/datct/datasets/flair_hub_subset/D006-2020_AERIAL_LABEL-COSIA/UA-S2-4/D006-2020_AERIAL_LABEL-COSIA_UA-S2-4_5-10.tif
+
+=== 4. Kiem tra shape, dtype, gia tri 1 patch mau ===
+AERIAL_RGBI: file=D004-2021_AERIAL_RGBI/AA-S1-32/D004-2021_AERIAL_RGBI_AA-S1-32_1-13.tif
+  shape=(4, 512, 512), dtype=uint8, min=32, max=215
+DEM_ELEV: file=D004-2021_DEM_ELEV/AA-S1-32/D004-2021_DEM_ELEV_AA-S1-32_1-13.tif
+  shape=(2, 512, 512), dtype=float32, min=335.7720031738281, max=374.5583801269531
+  band[0]: min=337.46, max=374.56, mean=360.86
+  band[1]: min=335.77, max=361.34, mean=355.20
+AERIAL_LABEL-COSIA: file=D004-2021_AERIAL_LABEL-COSIA/AA-S1-32/D004-2021_AERIAL_LABEL-COSIA_AA-S1-32_1-13.tif
+  shape=(1, 512, 512), dtype=uint8, min=4, max=12
+  unique labels=[ 4  8 12]
+
+=== 1. Domain theo split ===
+  train_ids.txt  (2196): {'D004-2021': 557, 'D006-2020': 724, 'D020-2019': 574, 'D063-2019': 341}
+  val_ids.txt    ( 596): {'D004-2021': 126, 'D006-2020': 133, 'D020-2019': 235, 'D063-2019': 102}
+  test_ids.txt   (1231): {'D012-2019': 501, 'D083-2020': 730}
+=== 2. Kiem tra unique labels & DEM NaN/nodata (lay mau 100 patches) ===
+  All unique label IDs: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18]
+  DEM range: [-7.08, 2947.63], patches with NaN=0, with <-100=0
+
+Class             Train%     Val%    Test%
+0:building          7.24    10.99     8.81
+1:greenhouse        0.02     0.06     0.02
+2:pool              0.11     0.07     0.17
+3:impervious        9.43    12.95    12.52
+4:pervious          4.47     5.45     4.04
+5:bare_soil        10.20     3.38     0.70
+6:water             1.73     0.89     0.80
+7:snow              0.64     0.01     0.00
+8:herbaceous       19.15    18.43    20.36
+9:agri              2.43     1.64     2.87
+10:plowed           0.30     0.04     1.19
+11:vineyard         0.20     0.44     1.25
+12:deciduous       18.98    30.08    26.96
+13:coniferous      12.71     6.36    11.43
+14:brushwood       12.16     8.97     8.73
+15:clear_cut        0.14     0.03     0.11
+16:ligneous         0.01     0.01     0.01
+17:mixed            0.00     0.00     0.00
+18:undef            0.08     0.21     0.04

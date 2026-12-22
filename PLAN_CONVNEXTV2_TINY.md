@@ -54,7 +54,7 @@ flowchart LR
 | **Epochs** | `100` | `162` bước optimizer/epoch → `16.200` bước |
 | **Batch Size (`BS × Grad Accum`)** | `8 × 2` (`Eff BS = 16`) | Đồng bộ SegFormer / CMX / Dual-UNet |
 | **AMP & VRAM** | `FP16 + GradScaler` | `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` + `FP32SafeConvNextV2GRN` |
-| **Optimizer** | `AdamW (wd = 0.01)` | `backbone_lr = 6e-5`, `decoder_lr = 6e-4` (`decode_head` + `auxiliary_head`) |
+| **Optimizer (Chuẩn báo ConvNeXt V2 FCMAE — Chính thức)** | `AdamW (wd = 0.05, layer_decay = 0.9)` | `backbone_lr = 1e-4` (LLRD 7 mức `L0..L6`: `5.31e-5 → 1.00e-4`), `decoder_lr = 6e-4`, tự động đặt `wd = 0.0` cho toàn bộ `bias / LayerNorm / BatchNorm / GRN` *(mặc định CLI cố định `6e-5 / 0.01 / 1.0` nếu không truyền cờ)* |
 | **Gradient Clipping (`--max_grad_norm`)** | `1.0` | Đặt `0` để tắt |
 | **DropPath (`--drop_path_rate`)** | `0.2` | Chuẩn ConvNeXt V2-Tiny |
 | **LR Scheduler** | `Warmup (2 ep) + PolyLR (power=1.0)` | 324 bước warmup + 15.876 bước decay về 0 |
@@ -80,45 +80,41 @@ flowchart LR
 - [`scripts/profile_flops.py`](file:///d:/datn%20cv/scripts/profile_flops.py) *(đã cập nhật đo ConvNeXt V2-Tiny UPerNet)*
 - [`PLAN_CONVNEXTV2_TINY.md`](file:///d:/datn%20cv/PLAN_CONVNEXTV2_TINY.md) *(mới)*
 
-### 5.2. Lệnh chạy 3 đầu vào (100 epochs)
+### 5.2. Lệnh chạy chính thức 3 đầu vào theo chuẩn bài báo ConvNeXt V2 FCMAE (LLRD `0.9` + `wd=0.05`, 100 epochs)
+Áp dụng cờ chuẩn báo `--backbone_lr 1e-4 --decoder_lr 6e-4 --weight_decay 0.05 --layer_decay 0.9` (tự động chia 7 mức tầng `L0..L6` từ `5.31e-5` ở stem lên `1.00e-4` ở stage 4 và đặt `wd=0.0` cho `bias / LayerNorm / BatchNorm / GRN`):
+
 ```bash
-# 1) Baseline RGB (3 kênh)
-python train_convnextv2_tiny_rgb.py \
-  --config configs/potsdam_38tiles_split.json \
-  --data_root data/potsdam_512 \
-  --output_dir experiments/convnextv2_tiny_upernet_rgb_ep100 \
-  --epochs 100 --batch_size 8 --grad_accum_steps 2 --num_workers 4
-
-# 2) RGB + DSM (Early Fusion 4 kênh)
-python train_convnextv2_tiny_rgb_dsm.py \
-  --config configs/potsdam_38tiles_split.json \
-  --data_root data/potsdam_512 \
-  --output_dir experiments/convnextv2_tiny_upernet_rgb_dsm_ep100 \
-  --dsm_init mean \
-  --epochs 100 --batch_size 8 --grad_accum_steps 2 --num_workers 4 \
-  --convnext_rgb_metrics experiments/convnextv2_tiny_upernet_rgb_ep100/test_metrics_best_miou5.json
-
-# 3) RGB + nDSM (Early Fusion 4 kênh — GT nDSM)
-python train_convnextv2_tiny_rgb_ndsm.py \
-  --config configs/potsdam_38tiles_split.json \
-  --data_root data/potsdam_512 \
-  --output_dir experiments/convnextv2_tiny_upernet_rgb_ndsm_ep100 \
-  --height_init mean --ndsm_1ch_mode linear \
-  --epochs 100 --batch_size 8 --grad_accum_steps 2 --num_workers 4 \
-  --convnext_rgb_metrics experiments/convnextv2_tiny_upernet_rgb_ep100/test_metrics_best_miou5.json \
-  --convnext_dsm_metrics experiments/convnextv2_tiny_upernet_rgb_dsm_ep100/test_metrics_best_miou5.json
-```
-
-*(Với Predicted nDSM từ `DSM2DTM`, truyền thêm `--data_root data/potsdam_512_pred_ndsm --ndsm_dir <thư_mục_pred_ndsm> --output_dir experiments/convnextv2_tiny_upernet_rgb_pred_ndsm_ep100`. Để chạy chỉ đánh giá Test từ checkpoint đã có, truyền `--eval_only`.)*
-
-### 5.3. Tùy chọn cấu hình chuẩn bài báo ConvNeXt V2 FCMAE (Layer-wise LR Decay `0.9` + `wd=0.05`)
-Truyền thêm `--backbone_lr 1e-4 --weight_decay 0.05 --layer_decay 0.9` (tự động chia 7 mức tầng `L0..L6` từ `5.31e-5` ở stem lên `1.00e-4` ở stage 4 và đặt `wd=0.0` cho `bias / LayerNorm / BatchNorm / GRN`):
-```bash
-# Thử nghiệm nhanh nhánh RGB trước (~2h)
+# 1) Baseline RGB (3 kênh — LLRD chuẩn báo)
 python train_convnextv2_tiny_rgb.py \
   --config configs/potsdam_38tiles_split.json \
   --data_root data/potsdam_512 \
   --output_dir experiments/convnextv2_tiny_upernet_rgb_llrd_ep100 \
   --backbone_lr 1e-4 --decoder_lr 6e-4 --weight_decay 0.05 --layer_decay 0.9 \
   --epochs 100 --batch_size 8 --grad_accum_steps 2 --num_workers 4
+
+# 2) RGB + DSM (Early Fusion 4 kênh — LLRD chuẩn báo)
+python train_convnextv2_tiny_rgb_dsm.py \
+  --config configs/potsdam_38tiles_split.json \
+  --data_root data/potsdam_512 \
+  --output_dir experiments/convnextv2_tiny_upernet_rgb_dsm_llrd_ep100 \
+  --dsm_init mean \
+  --backbone_lr 1e-4 --decoder_lr 6e-4 --weight_decay 0.05 --layer_decay 0.9 \
+  --epochs 100 --batch_size 8 --grad_accum_steps 2 --num_workers 4 \
+  --convnext_rgb_metrics experiments/convnextv2_tiny_upernet_rgb_llrd_ep100/test_metrics_best_miou5.json
+
+# 3) RGB + nDSM (Early Fusion 4 kênh — GT nDSM, LLRD chuẩn báo)
+python train_convnextv2_tiny_rgb_ndsm.py \
+  --config configs/potsdam_38tiles_split.json \
+  --data_root data/potsdam_512 \
+  --output_dir experiments/convnextv2_tiny_upernet_rgb_ndsm_llrd_ep100 \
+  --height_init mean --ndsm_1ch_mode linear \
+  --backbone_lr 1e-4 --decoder_lr 6e-4 --weight_decay 0.05 --layer_decay 0.9 \
+  --epochs 100 --batch_size 8 --grad_accum_steps 2 --num_workers 4 \
+  --convnext_rgb_metrics experiments/convnextv2_tiny_upernet_rgb_llrd_ep100/test_metrics_best_miou5.json \
+  --convnext_dsm_metrics experiments/convnextv2_tiny_upernet_rgb_dsm_llrd_ep100/test_metrics_best_miou5.json
 ```
+
+*(Với Predicted nDSM từ `DSM2DTM`, truyền thêm `--data_root data/potsdam_512_pred_ndsm --ndsm_dir <thư_mục_pred_ndsm> --output_dir experiments/convnextv2_tiny_upernet_rgb_pred_ndsm_llrd_ep100`. Để chạy chỉ đánh giá Test từ checkpoint đã có, truyền `--eval_only`.)*
+
+### 5.3. Tùy chọn Fixed-Recipe (không LLRD, đối sánh cùng công thức cố định SegFormer/UNet)
+Nếu muốn chạy đối chiếu không dùng LLRD (`backbone_lr=6e-5, wd=0.01, layer_decay=1.0`), chỉ cần bỏ 4 cờ LLRD ở trên và đổi `--output_dir` sang `experiments/convnextv2_tiny_upernet_{rgb,rgb_dsm,rgb_ndsm}_ep100`.
