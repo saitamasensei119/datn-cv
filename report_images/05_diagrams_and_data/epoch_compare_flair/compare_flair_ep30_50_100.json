@@ -1,0 +1,300 @@
+{
+  "runs": {
+    "30 ep": {
+      "dir": "/home/work2/datct/experiments/flair_unet_r34_rgb_dsm_ep30",
+      "found": true,
+      "best_epoch": 29,
+      "val_mIoU_12": 53.35,
+      "test_mIoU_12": 45.77,
+      "val_test_gap": 7.58,
+      "mIoU_height_classes": 44.75,
+      "mIoU_ground_classes": 48.68,
+      "building_iou": 76.13,
+      "building_biou": 20.4,
+      "mF1_12": 60.59,
+      "overall_accuracy": 62.8,
+      "per_domain_test": {
+        "D012-2019": {
+          "mIoU_12_classes": 42.67,
+          "mBIoU_12_classes": 7.29,
+          "mIoU_height_classes": 42.54,
+          "mIoU_ground_classes": 52.6,
+          "building_iou": 78.62,
+          "building_biou": 20.34,
+          "mF1_12_classes": 55.61,
+          "overall_accuracy": 66.07,
+          "num_active_classes": 12
+        },
+        "D083-2020": {
+          "mIoU_12_classes": 41.6,
+          "mBIoU_12_classes": 6.96,
+          "mIoU_height_classes": 44.61,
+          "mIoU_ground_classes": 47.07,
+          "building_iou": 74.22,
+          "building_biou": 20.43,
+          "mF1_12_classes": 55.25,
+          "overall_accuracy": 60.55,
+          "num_active_classes": 12
+        }
+      },
+      "efficiency": {
+        "gpu_name": "NVIDIA GeForce RTX 5070 Ti",
+        "total_params_m": 54.5,
+        "trainable_params_m": 54.5,
+        "train_peak_vram_allocated_mb": 6014.33,
+        "train_peak_vram_reserved_mb": 6308.0,
+        "eval_peak_vram_allocated_mb": 2859.11,
+        "eval_peak_vram_reserved_mb": 2966.0,
+        "total_train_time_sec": 1206.79,
+        "total_train_time_min": 20.11,
+        "total_train_time_hours": 0.3352,
+        "avg_epoch_time_sec": 40.23,
+        "time_to_best_epoch_sec": 1166.85,
+        "time_to_best_epoch_hours": 0.3241
+      },
+      "best_building_ckpt": {
+        "best_epoch": 30,
+        "test_mIoU_12": 45.78,
+        "building_iou": 76.04,
+        "building_biou": 20.53,
+        "mIoU_height_classes": 44.77,
+        "overall_accuracy": 62.29
+      },
+      "last_epoch": 30
+    },
+    "50 ep": {
+      "dir": "/home/work2/datct/experiments/flair_unet_r34_rgb_dsm_ep50",
+      "found": true,
+      "best_epoch": 44,
+      "val_mIoU_12": 54.29,
+      "test_mIoU_12": 46.35,
+      "val_test_gap": 7.94,
+      "mIoU_height_classes": 45.96,
+      "mIoU_ground_classes": 49.72,
+      "building_iou": 76.66,
+      "building_biou": 22.45,
+      "mF1_12": 61.23,
+      "overall_accuracy": 63.25,
+      "per_domain_test": {
+        "D012-2019": {
+          "mIoU_12_classes": 44.36,
+          "mBIoU_12_classes": 8.25,
+          "mIoU_height_classes": 43.93,
+          "mIoU_ground_classes": 55.05,
+          "building_iou": 79.2,
+          "building_biou": 22.09,
+          "mF1_12_classes": 57.3,
+          "overall_accuracy": 66.75,
+          "num_active_classes": 12
+        },
+        "D083-2020": {
+          "mIoU_12_classes": 41.54,
+          "mBIoU_12_classes": 7.66,
+          "mIoU_height_classes": 45.74,
+          "mIoU_ground_classes": 46.81,
+          "building_iou": 74.71,
+          "building_biou": 22.69,
+          "mF1_12_classes": 55.4,
+          "overall_accuracy": 60.83,
+          "num_active_classes": 12
+        }
+      },
+      "efficiency": {
+        "gpu_name": "NVIDIA GeForce RTX 5070 Ti",
+        "total_params_m": 54.5,
+        "trainable_params_m": 54.5,
+        "train_peak_vram_allocated_mb": 6014.33,
+        "train_peak_vram_reserved_mb": 6308.0,
+        "eval_peak_vram_allocated_mb": 2859.11,
+        "eval_peak_vram_reserved_mb": 2966.0,
+        "total_train_time_sec": 2001.29,
+        "total_train_time_min": 33.35,
+        "total_train_time_hours": 0.5559,
+        "avg_epoch_time_sec": 40.03,
+        "time_to_best_epoch_sec": 1762.22,
+        "time_to_best_epoch_hours": 0.4895
+      },
+      "best_building_ckpt": {
+        "best_epoch": 31,
+        "test_mIoU_12": 45.88,
+        "building_iou": 76.22,
+        "building_biou": 21.37,
+        "mIoU_height_classes": 45.52,
+        "overall_accuracy": 62.66
+      },
+      "last_epoch": 50
+    },
+    "100 ep": {
+      "dir": "/home/work2/datct/experiments/flair_unet_r34_rgb_dsm_ep100",
+      "found": true,
+      "best_epoch": 83,
+      "val_mIoU_12": 55.81,
+      "test_mIoU_12": 46.24,
+      "val_test_gap": 9.57,
+      "mIoU_height_classes": 46.26,
+      "mIoU_ground_classes": 49.51,
+      "building_iou": 77.02,
+      "building_biou": 25.94,
+      "mF1_12": 60.8,
+      "overall_accuracy": 63.91,
+      "per_domain_test": {
+        "D012-2019": {
+          "mIoU_12_classes": 44.69,
+          "mBIoU_12_classes": 9.79,
+          "mIoU_height_classes": 46.48,
+          "mIoU_ground_classes": 55.01,
+          "building_iou": 79.59,
+          "building_biou": 25.64,
+          "mF1_12_classes": 57.65,
+          "overall_accuracy": 68.61,
+          "num_active_classes": 12
+        },
+        "D083-2020": {
+          "mIoU_12_classes": 40.76,
+          "mBIoU_12_classes": 9.01,
+          "mIoU_height_classes": 45.03,
+          "mIoU_ground_classes": 46.78,
+          "building_iou": 75.07,
+          "building_biou": 26.13,
+          "mF1_12_classes": 53.62,
+          "overall_accuracy": 60.68,
+          "num_active_classes": 12
+        }
+      },
+      "efficiency": {
+        "gpu_name": "NVIDIA GeForce RTX 5070 Ti",
+        "total_params_m": 54.5,
+        "trainable_params_m": 54.5,
+        "train_peak_vram_allocated_mb": 6014.33,
+        "train_peak_vram_reserved_mb": 6308.0,
+        "eval_peak_vram_allocated_mb": 2859.11,
+        "eval_peak_vram_reserved_mb": 2966.0,
+        "total_train_time_sec": 3984.55,
+        "total_train_time_min": 66.41,
+        "total_train_time_hours": 1.1068,
+        "avg_epoch_time_sec": 39.85,
+        "time_to_best_epoch_sec": 3308.58,
+        "time_to_best_epoch_hours": 0.9191
+      },
+      "best_building_ckpt": {
+        "best_epoch": 58,
+        "test_mIoU_12": 47.39,
+        "building_iou": 76.96,
+        "building_biou": 25.26,
+        "mIoU_height_classes": 47.35,
+        "overall_accuracy": 64.12
+      },
+      "last_epoch": 100
+    }
+  },
+  "per_class_iou": [
+    {
+      "class_id": 0,
+      "name": "Building",
+      "iou_by_run": {
+        "30 ep": 76.13,
+        "50 ep": 76.66,
+        "100 ep": 77.02
+      }
+    },
+    {
+      "class_id": 1,
+      "name": "Impervious surface",
+      "iou_by_run": {
+        "30 ep": 60.69,
+        "50 ep": 62.25,
+        "100 ep": 61.21
+      }
+    },
+    {
+      "class_id": 2,
+      "name": "Pervious surface",
+      "iou_by_run": {
+        "30 ep": 33.15,
+        "50 ep": 31.6,
+        "100 ep": 31.26
+      }
+    },
+    {
+      "class_id": 3,
+      "name": "Bare soil",
+      "iou_by_run": {
+        "30 ep": 27.65,
+        "50 ep": 28.53,
+        "100 ep": 25.97
+      }
+    },
+    {
+      "class_id": 4,
+      "name": "Water",
+      "iou_by_run": {
+        "30 ep": 74.63,
+        "50 ep": 78.25,
+        "100 ep": 80.32
+      }
+    },
+    {
+      "class_id": 5,
+      "name": "Herbaceous",
+      "iou_by_run": {
+        "30 ep": 47.26,
+        "50 ep": 47.95,
+        "100 ep": 48.81
+      }
+    },
+    {
+      "class_id": 6,
+      "name": "Agricultural land",
+      "iou_by_run": {
+        "30 ep": 20.62,
+        "50 ep": 21.55,
+        "100 ep": 18.72
+      }
+    },
+    {
+      "class_id": 7,
+      "name": "Plowed land",
+      "iou_by_run": {
+        "30 ep": 44.24,
+        "50 ep": 45.87,
+        "100 ep": 43.22
+      }
+    },
+    {
+      "class_id": 8,
+      "name": "Vineyard",
+      "iou_by_run": {
+        "30 ep": 61.97,
+        "50 ep": 56.31,
+        "100 ep": 60.32
+      }
+    },
+    {
+      "class_id": 9,
+      "name": "Deciduous",
+      "iou_by_run": {
+        "30 ep": 49.83,
+        "50 ep": 48.73,
+        "100 ep": 51.65
+      }
+    },
+    {
+      "class_id": 10,
+      "name": "Coniferous",
+      "iou_by_run": {
+        "30 ep": 28.64,
+        "50 ep": 32.34,
+        "100 ep": 30.32
+      }
+    },
+    {
+      "class_id": 11,
+      "name": "Brushwood",
+      "iou_by_run": {
+        "30 ep": 24.41,
+        "50 ep": 26.1,
+        "100 ep": 26.05
+      }
+    }
+  ]
+}

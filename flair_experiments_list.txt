@@ -1,0 +1,264 @@
+experiments/flair_cmx_mit_b2_rgb_dsm_ep100:
+total 332
+drwxrwxr-x  5 work2 work2   4096 Thg 12 22 18:22 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 22 16:26 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 18:22 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 18:19 Mask_FLAIR_CMX_RGB_DSM_Outputs
+-rw-rw-r--  1 work2 work2   7193 Thg 12 22 18:22 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7178 Thg 12 22 18:20 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7178 Thg 12 22 18:20 test_metrics_flair_cmx_mit_b2_rgb_dsm.json
+-rw-rw-r--  1 work2 work2 275125 Thg 12 22 18:19 training_curves_flair_cmx_mit_b2_rgb_dsm.png
+-rw-rw-r--  1 work2 work2  15860 Thg 12 22 18:19 training_history.json
+
+experiments/flair_cmx_mit_b2_rgb_ndsm_ep100:
+total 324
+drwxrwxr-x  5 work2 work2   4096 Thg 12 22 20:19 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 22 18:23 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 20:19 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 20:16 Mask_FLAIR_CMX_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2   7270 Thg 12 22 20:19 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7251 Thg 12 22 20:17 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7251 Thg 12 22 20:17 test_metrics_flair_cmx_mit_b2_rgb_ndsm.json
+-rw-rw-r--  1 work2 work2 268960 Thg 12 22 20:16 training_curves_flair_cmx_mit_b2_rgb_ndsm.png
+-rw-rw-r--  1 work2 work2  15948 Thg 12 22 20:16 training_history.json
+
+experiments/flair_cmx_mit_b2_rgb_pred_ndsm_ep100:
+total 332
+drwxrwxr-x  5 work2 work2   4096 Thg 12 23 22:44 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 23 20:47 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 22:44 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 22:41 Mask_FLAIR_CMX_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2   7280 Thg 12 23 22:44 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7281 Thg 12 23 22:42 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7281 Thg 12 23 22:42 test_metrics_flair_cmx_mit_b2_rgb_ndsm.json
+-rw-rw-r--  1 work2 work2 274828 Thg 12 23 22:41 training_curves_flair_cmx_mit_b2_rgb_ndsm.png
+-rw-rw-r--  1 work2 work2  15964 Thg 12 23 22:41 training_history.json
+
+experiments/flair_cmx_mit_b2_rgb_pred_ndsm_eval:
+total 44
+drwxrwxr-x  4 work2 work2 4096 Thg 12 23 16:39 .
+drwxrwxr-x 51 work2 work2 4096 Thg 12 23 20:46 ..
+lrwxrwxrwx  1 work2 work2   73 Thg 12 23 16:36 checkpoints -> /home/work2/datct/experiments/flair_cmx_mit_b2_rgb_ndsm_ep100/checkpoints
+drwxrwxr-x  3 work2 work2 4096 Thg 12 23 16:39 eval_best_building_iou
+drwxrwxr-x  3 work2 work2 4096 Thg 12 23 16:36 Mask_FLAIR_CMX_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2 7287 Thg 12 23 16:39 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2 7272 Thg 12 23 16:37 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2 7272 Thg 12 23 16:37 test_metrics_flair_cmx_mit_b2_rgb_ndsm.json
+
+experiments/flair_convnextv2_tiny_rgb_dsm_llrd_ep100:
+total 340
+drwxrwxr-x  5 work2 work2   4096 Thg 12 23 02:41 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 23 01:00 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 02:41 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 02:38 Mask_FLAIR_ConvNeXtV2_RGB_DSM_Outputs
+-rw-rw-r--  1 work2 work2   7297 Thg 12 23 02:41 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7295 Thg 12 23 02:39 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7295 Thg 12 23 02:39 test_metrics_flair_convnextv2_tiny_rgb_dsm.json
+-rw-rw-r--  1 work2 work2 284355 Thg 12 23 02:38 training_curves_flair_convnextv2_tiny_rgb_dsm.png
+-rw-rw-r--  1 work2 work2  15984 Thg 12 23 02:38 training_history.json
+
+experiments/flair_convnextv2_tiny_rgb_llrd_ep100:
+total 336
+drwxrwxr-x  5 work2 work2   4096 Thg 12 23 00:59 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 22 23:18 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 00:59 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 00:56 Mask_FLAIR_ConvNeXtV2_RGB_Outputs
+-rw-rw-r--  1 work2 work2   7280 Thg 12 23 00:59 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7264 Thg 12 23 00:57 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7264 Thg 12 23 00:57 test_metrics_flair_convnextv2_tiny_rgb.json
+-rw-rw-r--  1 work2 work2 279005 Thg 12 23 00:56 training_curves_flair_convnextv2_tiny_rgb.png
+-rw-rw-r--  1 work2 work2  15911 Thg 12 23 00:56 training_history.json
+
+experiments/flair_convnextv2_tiny_rgb_ndsm_llrd_ep100:
+total 336
+drwxrwxr-x  5 work2 work2   4096 Thg 12 23 04:24 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 23 02:42 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 04:24 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 04:22 Mask_FLAIR_ConvNeXtV2_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2   7379 Thg 12 23 04:24 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7370 Thg 12 23 04:23 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7370 Thg 12 23 04:23 test_metrics_flair_convnextv2_tiny_rgb_ndsm.json
+-rw-rw-r--  1 work2 work2 281348 Thg 12 23 04:22 training_curves_flair_convnextv2_tiny_rgb_ndsm.png
+-rw-rw-r--  1 work2 work2  16076 Thg 12 23 04:22 training_history.json
+
+experiments/flair_convnextv2_tiny_rgb_pred_ndsm_eval:
+total 44
+drwxrwxr-x  4 work2 work2 4096 Thg 12 23 16:36 .
+drwxrwxr-x 51 work2 work2 4096 Thg 12 23 20:46 ..
+lrwxrwxrwx  1 work2 work2   83 Thg 12 23 16:33 checkpoints -> /home/work2/datct/experiments/flair_convnextv2_tiny_rgb_ndsm_llrd_ep100/checkpoints
+drwxrwxr-x  3 work2 work2 4096 Thg 12 23 16:36 eval_best_building_iou
+drwxrwxr-x  3 work2 work2 4096 Thg 12 23 16:33 Mask_FLAIR_ConvNeXtV2_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2 7395 Thg 12 23 16:36 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2 7383 Thg 12 23 16:35 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2 7383 Thg 12 23 16:35 test_metrics_flair_convnextv2_tiny_rgb_ndsm.json
+
+experiments/flair_convnextv2_tiny_rgb_pred_ndsm_llrd_ep100:
+total 344
+drwxrwxr-x  5 work2 work2   4096 Thg 12 23 20:46 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 23 19:04 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 20:46 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 20:43 Mask_FLAIR_ConvNeXtV2_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2   7401 Thg 12 23 20:46 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7394 Thg 12 23 20:44 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7394 Thg 12 23 20:44 test_metrics_flair_convnextv2_tiny_rgb_ndsm.json
+-rw-rw-r--  1 work2 work2 286962 Thg 12 23 20:43 training_curves_flair_convnextv2_tiny_rgb_ndsm.png
+-rw-rw-r--  1 work2 work2  16075 Thg 12 23 20:43 training_history.json
+
+experiments/flair_segformer_mit_b2_rgb_dsm_ep100:
+total 328
+drwxrwxr-x  5 work2 work2   4096 Thg 12 22 10:14 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 22 09:05 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 10:14 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 10:09 Mask_FLAIR_SegFormer_RGB_DSM_Outputs
+-rw-rw-r--  1 work2 work2   7179 Thg 12 22 10:14 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7168 Thg 12 22 10:12 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7168 Thg 12 22 10:12 test_metrics_flair_segformer_mit_b2_rgb_dsm.json
+-rw-rw-r--  1 work2 work2 272067 Thg 12 22 10:09 training_curves_flair_segformer_mit_b2_rgb_dsm.png
+-rw-rw-r--  1 work2 work2  15836 Thg 12 22 10:09 training_history.json
+
+experiments/flair_segformer_mit_b2_rgb_ep100:
+total 324
+drwxrwxr-x  5 work2 work2   4096 Thg 12 22 09:04 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 22 07:56 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 09:04 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 08:58 Mask_FLAIR_SegFormer_RGB_Outputs
+-rw-rw-r--  1 work2 work2   7134 Thg 12 22 09:04 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7134 Thg 12 22 09:01 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7134 Thg 12 22 09:01 test_metrics_flair_segformer_mit_b2_rgb.json
+-rw-rw-r--  1 work2 work2 269822 Thg 12 22 08:58 training_curves_flair_segformer_mit_b2_rgb.png
+-rw-rw-r--  1 work2 work2  15745 Thg 12 22 08:58 training_history.json
+
+experiments/flair_segformer_mit_b2_rgb_ndsm_ep100:
+total 328
+drwxrwxr-x  5 work2 work2   4096 Thg 12 22 11:25 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 22 10:15 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 11:25 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 11:20 Mask_FLAIR_SegFormer_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2   7248 Thg 12 22 11:25 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7252 Thg 12 22 11:22 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7252 Thg 12 22 11:22 test_metrics_flair_segformer_mit_b2_rgb_ndsm.json
+-rw-rw-r--  1 work2 work2 272638 Thg 12 22 11:20 training_curves_flair_segformer_mit_b2_rgb_ndsm.png
+-rw-rw-r--  1 work2 work2  15904 Thg 12 22 11:20 training_history.json
+
+experiments/flair_segformer_mit_b2_rgb_pred_ndsm_ep100:
+total 328
+drwxrwxr-x  5 work2 work2   4096 Thg 12 23 19:02 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 23 17:53 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 19:02 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 18:57 Mask_FLAIR_SegFormer_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2   7272 Thg 12 23 19:02 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7263 Thg 12 23 19:00 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7263 Thg 12 23 19:00 test_metrics_flair_segformer_mit_b2_rgb_ndsm.json
+-rw-rw-r--  1 work2 work2 274244 Thg 12 23 18:57 training_curves_flair_segformer_mit_b2_rgb_ndsm.png
+-rw-rw-r--  1 work2 work2  15920 Thg 12 23 18:57 training_history.json
+
+experiments/flair_segformer_mit_b2_rgb_pred_ndsm_eval:
+total 44
+drwxrwxr-x  4 work2 work2 4096 Thg 12 23 16:33 .
+drwxrwxr-x 51 work2 work2 4096 Thg 12 23 20:46 ..
+lrwxrwxrwx  1 work2 work2   79 Thg 12 23 16:28 checkpoints -> /home/work2/datct/experiments/flair_segformer_mit_b2_rgb_ndsm_ep100/checkpoints
+drwxrwxr-x  3 work2 work2 4096 Thg 12 23 16:33 eval_best_building_iou
+drwxrwxr-x  3 work2 work2 4096 Thg 12 23 16:28 Mask_FLAIR_SegFormer_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2 7273 Thg 12 23 16:33 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2 7270 Thg 12 23 16:31 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2 7270 Thg 12 23 16:31 test_metrics_flair_segformer_mit_b2_rgb_ndsm.json
+
+experiments/flair_unet_r34_rgb_dsm_ep100:
+total 340
+drwxrwxr-x  5 work2 work2   4096 Thg 12 22 03:18 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 22 02:09 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 03:18 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 03:16 Mask_FLAIR_RGB_DSM_Outputs
+-rw-rw-r--  1 work2 work2   7097 Thg 12 22 03:18 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7074 Thg 12 22 03:17 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7074 Thg 12 22 03:17 test_metrics_flair_unet_r34_rgb_dsm.json
+-rw-rw-r--  1 work2 work2 284034 Thg 12 22 03:16 training_curves_flair_unet_r34_rgb_dsm.png
+-rw-rw-r--  1 work2 work2  15730 Thg 12 22 03:16 training_history.json
+
+experiments/flair_unet_r34_rgb_dsm_ep30:
+total 304
+drwxrwxr-x  5 work2 work2   4096 Thg 12 22 01:32 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 22 01:10 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 01:32 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 01:30 Mask_FLAIR_RGB_DSM_Outputs
+-rw-rw-r--  1 work2 work2   7101 Thg 12 22 01:32 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7085 Thg 12 22 01:31 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7085 Thg 12 22 01:31 test_metrics_flair_unet_r34_rgb_dsm.json
+-rw-rw-r--  1 work2 work2 255979 Thg 12 22 01:30 training_curves_flair_unet_r34_rgb_dsm.png
+-rw-rw-r--  1 work2 work2   5544 Thg 12 22 01:30 training_history.json
+
+experiments/flair_unet_r34_rgb_dsm_ep50:
+total 324
+drwxrwxr-x  5 work2 work2   4096 Thg 12 22 02:08 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 22 01:33 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 02:08 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 02:06 Mask_FLAIR_RGB_DSM_Outputs
+-rw-rw-r--  1 work2 work2   7100 Thg 12 22 02:08 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7093 Thg 12 22 02:07 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7093 Thg 12 22 02:07 test_metrics_flair_unet_r34_rgb_dsm.json
+-rw-rw-r--  1 work2 work2 270668 Thg 12 22 02:06 training_curves_flair_unet_r34_rgb_dsm.png
+-rw-rw-r--  1 work2 work2   8424 Thg 12 22 02:06 training_history.json
+
+experiments/flair_unet_r34_rgb_ep100:
+total 344
+drwxrwxr-x  5 work2 work2   4096 Thg 12 22 05:26 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 22 04:37 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 05:26 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 05:24 Mask_FLAIR_RGB_Outputs
+-rw-rw-r--  1 work2 work2   7111 Thg 12 22 05:26 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7099 Thg 12 22 05:25 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7099 Thg 12 22 05:25 test_metrics_flair_unet_r34_rgb.json
+-rw-rw-r--  1 work2 work2 290216 Thg 12 22 05:24 training_curves_flair_unet_r34_rgb.png
+-rw-rw-r--  1 work2 work2  15670 Thg 12 22 05:24 training_history.json
+
+experiments/flair_unet_r34_rgb_ndsm_ep100:
+total 336
+drwxrwxr-x  5 work2 work2   4096 Thg 12 22 06:38 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 22 05:27 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 06:38 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 22 06:35 Mask_FLAIR_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2   7149 Thg 12 22 06:38 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7155 Thg 12 22 06:36 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7155 Thg 12 22 06:36 test_metrics_flair_unet_r34_rgb_ndsm.json
+-rw-rw-r--  1 work2 work2 282033 Thg 12 22 06:35 training_curves_flair_unet_r34_rgb_ndsm.png
+-rw-rw-r--  1 work2 work2  15787 Thg 12 22 06:35 training_history.json
+
+experiments/flair_unet_r34_rgb_pred_ndsm_ep100:
+total 352
+drwxrwxr-x  5 work2 work2   4096 Thg 12 23 17:52 .
+drwxrwxr-x 51 work2 work2   4096 Thg 12 23 20:46 ..
+drwxrwxr-x  2 work2 work2   4096 Thg 12 23 16:41 checkpoints
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 17:52 eval_best_building_iou
+drwxrwxr-x  3 work2 work2   4096 Thg 12 23 17:50 Mask_FLAIR_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2   7168 Thg 12 23 17:52 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2   7165 Thg 12 23 17:51 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2   7165 Thg 12 23 17:51 test_metrics_flair_unet_r34_rgb_ndsm.json
+-rw-rw-r--  1 work2 work2 298358 Thg 12 23 17:50 training_curves_flair_unet_r34_rgb_ndsm.png
+-rw-rw-r--  1 work2 work2  15779 Thg 12 23 17:50 training_history.json
+
+experiments/flair_unet_r34_rgb_pred_ndsm_eval:
+total 44
+drwxrwxr-x  4 work2 work2 4096 Thg 12 23 16:28 .
+drwxrwxr-x 51 work2 work2 4096 Thg 12 23 20:46 ..
+lrwxrwxrwx  1 work2 work2   71 Thg 12 23 16:23 checkpoints -> /home/work2/datct/experiments/flair_unet_r34_rgb_ndsm_ep100/checkpoints
+drwxrwxr-x  3 work2 work2 4096 Thg 12 23 16:28 eval_best_building_iou
+drwxrwxr-x  3 work2 work2 4096 Thg 12 23 16:23 Mask_FLAIR_RGB_nDSM_Outputs
+-rw-rw-r--  1 work2 work2 7198 Thg 12 23 16:28 test_metrics_best_building_iou.json
+-rw-rw-r--  1 work2 work2 7188 Thg 12 23 16:25 test_metrics_best_miou12.json
+-rw-rw-r--  1 work2 work2 7188 Thg 12 23 16:25 test_metrics_flair_unet_r34_rgb_ndsm.json
